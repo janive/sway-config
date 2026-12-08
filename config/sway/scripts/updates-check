@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Verfügbare Updates für Waybar (custom/updates): apt bzw. zypper + Flatpak.
+#
+# Ausgabe: JSON für Waybar. Ohne Updates ist der Text leer → Modul unsichtbar.
+#
+# apt: wertet die vorhandenen Paketlisten aus (kein Root nötig). Aktuell
+#      gehalten werden sie vom Systemtimer apt-daily (APT::Periodic, kommt mit
+#      unattended-upgrades) bzw. beim Klick auf das Modul (updates-run).
+# zypper (openSUSE Tumbleweed): "zypper list-updates --dup" auf den
+#      vorhandenen Metadaten (kein Root nötig). Aktuell hält sie der
+#      Systemtimer zypper-refresh.timer (install.sh --system) bzw. updates-run.
+# Flatpak: fragt die Remotes (Flathub) ab, braucht Netz – aber höchstens alle
+#      FLATPAK_MAX_AGE Sekunden; dazwischen gilt das zwischengespeicherte
+#      Ergebnis. Schlägt die Abfrage fehl (offline), bleibt der alte Stand und
+#      es wird bei der nächsten Prüfung erneut versucht.
+#
+# Waybar ruft das alle 30 min auf.
+#   updates-check --refresh   sofort neu prüfen, Flatpak inklusive
+#                             (Rechtsklick auf das Modul, Ende von updates-run)
+set -uo pipefail
+export LC_ALL=C
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# ===================== Konfiguration =====================
+FLATPAK_MAX_AGE=$(( 6 * 3600 ))   # Flathub höchstens alle 6 Stunden abfragen
+# =========================================================
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/sway-desktop/flatpak-updates"
+force="$SD_STATE/updates-force"
+
+if [[ "${1:-}" == --refresh ]]; then
+    mkdir -p "$SD_STATE"
+    touch "$force"
+    pkill -RTMIN+9 -x waybar 2>/dev/null || true
+    exit 0
+fi
+
+case "$SD_DISTRO" in
+    opensuse)
+        pkg_label=zypper
+        # Tumbleweed wird mit "zypper dup" aktualisiert, daher --dup
+        mapfile -t apt_up < <(zypper --non-interactive --no-refresh --xmlout list-updates --dup 2>/dev/null \
+            | grep -o '<update [^>]*name="[^"]*"' | sed 's/.*name="//; s/"$//' | sort -u) ;;
+    *)
+        pkg_label=apt
+        mapfile -t apt_up < <(apt list --upgradable 2>/dev/null | tail -n +2 | cut -d/ -f1) ;;
+esac
+
+# Flatpak: zwischengespeichertes Ergebnis nutzen, wenn jung genug
+if command -v flatpak >/dev/null; then
+    age=$(( $(date +%s) - $(stat -c %Y "$cache" 2>/dev/null || echo 0) ))
+    if [[ -e "$force" || ! -e "$cache" ]] || (( age >= FLATPAK_MAX_AGE )); then
+        mkdir -p "$(dirname "$cache")"
+        if list_out="$(timeout 30 flatpak remote-ls --updates --columns=application 2>/dev/null)"; then
+            # eigene Zwischendatei je Aufruf (Waybar und --refresh können gleichzeitig laufen)
+            tmp="$(mktemp "$cache.XXXXXX")"
+            sort -u <<<"$list_out" | grep -v '^$' > "$tmp" || true
+            mv -f "$tmp" "$cache"
+        fi
+        rm -f "$force"
+    fi
+    mapfile -t flat_up < <(cat "$cache" 2>/dev/null)
+    flat_time="$(date -r "$cache" +%H:%M 2>/dev/null || echo "?")"
+else
+    flat_up=(); flat_time="-"
+fi
+
+na=${#apt_up[@]}
+nf=${#flat_up[@]}
+n=$(( na + nf ))
+
+if (( n == 0 )); then
+    printf '{"text":"","tooltip":"Keine Updates","class":"none"}\n'
+    exit 0
+fi
+
+# Tooltip: höchstens 15 Namen je Quelle
+list() { local max=15 i=0 x; for x in "$@"; do (( i++ < max )) && printf '  %s\\n' "$x"; done
+         (( $# > max )) && printf '  … und %d weitere\\n' $(( $# - max )); return 0; }
+tip="$pkg_label: $na"'\n'"$(list "${apt_up[@]}")"'\n'"Flatpak: $nf (Stand $flat_time)"'\n'"$(list "${flat_up[@]}")"'\n'"Klick: aktualisieren · Rechtsklick: neu prüfen"
+# JSON-sicher: Anführungszeichen maskieren (Paketnamen enthalten keine)
+tip="${tip//\"/\\\"}"
+
+printf '{"text":"\\uf021 %d","tooltip":"%s","class":"pending"}\n' "$n" "$tip"

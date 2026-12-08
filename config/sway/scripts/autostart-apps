@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Programme mit Tray-Symbol beim Login starten – minimiert.
+#
+# Sway wertet ~/.config/autostart/*.desktop NICHT aus (das macht nur Plasma).
+# Die Einträge dort bleiben für Plasma, hier steht die Liste für Sway.
+#
+# Wartet, bis Waybars Tray (org.kde.StatusNotifierWatcher) auf dem D-Bus
+# bereit ist – sonst finden die Programme keinen Tray und zeigen entweder
+# kein Symbol oder ein Fenster.
+# Bereits laufende Programme werden nicht doppelt gestartet.
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+log="$SD_STATE/autostart-apps.log"
+mkdir -p "$SD_STATE"
+exec >>"$log" 2>&1
+echo "== $(date '+%F %T') autostart-apps"
+
+# Auf den Tray warten (max. 20 s)
+for _ in $(seq 1 40); do
+    busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1 && break
+    sleep 0.5
+done
+busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1 \
+    || echo "Warnung: kein Tray gefunden, starte trotzdem"
+
+# start <Prozessname> <Befehl …>  (Prozessname wie in "ps -o comm", max. 15 Zeichen)
+# Nicht installierte Programme werden übersprungen (anderer Rechner).
+start() {
+    local proc="$1"; shift
+    if ! command -v "$1" >/dev/null 2>&1; then
+        echo "nicht installiert: $1"
+    elif pgrep -u "$USER" -x -- "$proc" >/dev/null; then
+        echo "läuft schon: $proc"
+    else
+        echo "starte: $*"
+        setsid -f "$@" >/dev/null 2>&1
+    fi
+}
+
+# KeePassXC: "minimiert starten" + "ins Tray minimieren" sind in
+# ~/.config/keepassxc/keepassxc.ini eingeschaltet (MinimizeOnStartup,
+# MinimizeToTray, ShowTrayIcon). Ohne diese Einstellungen öffnet sich das Fenster.
+start keepassxc keepassxc
+
+# start_flatpak <Prozessname> <App-ID> [flatpak-run-Optionen …] [-- Argumente …]
+start_flatpak() {
+    local proc="$1" app="$2"; shift 2
+    if ! command -v flatpak >/dev/null 2>&1 || ! flatpak info "$app" >/dev/null 2>&1; then
+        echo "Flatpak nicht installiert: $app"
+        return 0
+    fi
+    local opts=() args=()
+    while (( $# )); do [[ "$1" == -- ]] && { shift; args=("$@"); break; }; opts+=("$1"); shift; done
+    start "$proc" flatpak run "${opts[@]}" "$app" "${args[@]}"
+}
+
+# Element: --hidden = nur Tray-Symbol, kein Fenster.
+# Debian: aus dem Element-Repo (/opt/Element), Tumbleweed: Flatpak.
+if [[ -x /opt/Element/element-desktop ]]; then
+    start element-desktop /opt/Element/element-desktop --hidden
+else
+    start_flatpak element-desktop im.riot.Riot -- --hidden
+fi
+
+# Synology Drive (Flatpak): startet ohnehin nur mit Tray-Symbol
+start_flatpak cloud-drive-ui com.synology.SynologyDrive \
+    --branch=stable --arch=x86_64 --command=synology-drive -- start
+
+# Rechnerspezifisch: hosts/<hostname>/autostart-apps (Bash, mit start/start_flatpak)
+host_apps="${XDG_CONFIG_HOME:-$HOME/.config}/sway-desktop/host/autostart-apps"
+if [[ -r "$host_apps" ]]; then
+    # shellcheck source=/dev/null
+    . "$host_apps"
+fi

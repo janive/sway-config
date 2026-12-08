@@ -1,0 +1,13 @@
+# Monitorprofile für diesen Rechner – ~/.config/kanshi/config zeigt hierher.
+# Angelegt von install.sh als Kopie von hosts/default/kanshi.
+#
+# Noch keine Profile: Sway schaltet alle Monitore mit ihrer Vorgabe ein.
+# Profil anlegen: Super+P → "Anordnen (wdisplays)" → anordnen → Apply,
+# dann Super+P → "Anordnung speichern …". Danach diese Datei committen.
+#
+# Von Hand, Beispiel (Namen: swaymsg -t get_outputs):
+#
+# profile desk {
+#     output "Hersteller Modell Seriennummer" enable mode 2560x1440@165Hz position 0,0 scale 1 adaptive_sync on
+#     exec ~/.config/sway/scripts/waybar-launch
+# }

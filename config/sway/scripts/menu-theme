@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Hell/Dunkel-Menü (plus Farbschema und Nachtlicht)
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# Farbschemata = colors/*.palette im Repo; das aktive steht in
+# ~/.config/sway-desktop/scheme (fehlt die Datei: adwaita, wie in theme-gen)
+repo="$(cd "$SD_SCRIPTS/../../.." && pwd)"
+schemefile="${XDG_CONFIG_HOME:-$HOME/.config}/sway-desktop/scheme"
+current="adwaita"
+[[ -r "$schemefile" ]] && current="$(tr -d '[:space:]' < "$schemefile")"
+
+schemes=()
+for p in "$repo"/colors/*.palette; do
+    s="$(basename "$p" .palette)"
+    [[ "$s" == "$current" ]] && continue
+    schemes+=("Farbschema: $s")
+done
+
+if pgrep -x wlsunset >/dev/null; then night="Nachtlicht aus"; else night="Nachtlicht an"; fi
+
+choice="$(printf '%s\n' Hell Dunkel "${schemes[@]}" "$night" | dmenu "Darstellung ($current) › ")" || exit 0
+
+case "$choice" in
+    Hell)             "$SD_SCRIPTS/theme-switch" light ;;
+    Dunkel)           "$SD_SCRIPTS/theme-switch" dark ;;
+    "Farbschema: "*)
+        mkdir -p "$(dirname "$schemefile")"
+        echo "${choice#Farbschema: }" > "$schemefile"
+        "$SD_SCRIPTS/theme-switch" restore ;;
+    "Nachtlicht an")  "$SD_SCRIPTS/nightlight" on ;;
+    "Nachtlicht aus") "$SD_SCRIPTS/nightlight" off ;;
+esac

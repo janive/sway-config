@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Baut die Waybar-Konfiguration für die aktuell aktiven Monitore und
+# startet Waybar (neu). Wird von kanshi nach jedem Profilwechsel aufgerufen.
+#
+#   waybar-launch                Config + Style bauen, Waybar neu starten
+#   waybar-launch --style-only   nur Style neu bauen (für theme-switch)
+#   waybar-launch --print        fertige Config nur ausgeben (zum Prüfen)
+#
+# Ergebnis: drei Bars in EINEM Waybar-Prozess
+#   1. oben, nur auf dem primären Monitor – mit Tray
+#   2. oben, auf allen anderen aktiven Monitoren – ohne Tray
+#   3. unten, auf allen Monitoren
+# Primär = erster aktiver externer Monitor, sonst das Laptop-Display.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+src="${XDG_CONFIG_HOME:-$HOME/.config}/waybar"
+out="$SD_STATE/waybar"
+mkdir -p "$out"
+
+# Style: Farben aus dem Generator + style.css aus dem Repo
+cat "$SD_STATE/theme/waybar-colors.css" "$src/style.css" > "$out/style.css.tmp"
+mv "$out/style.css.tmp" "$out/style.css"
+[[ "${1:-}" == --style-only ]] && exit 0
+
+# jsonc → json: nur ganze Kommentarzeilen werden entfernt
+strip() { sed -e '/^[[:space:]]*\/\//d' "$1"; }
+
+# --- Hardware dieses Rechners ----------------------------------------------
+# Akku, Hintergrundbeleuchtung und CPU-Temperatursensor werden hier gesucht.
+# Fehlt etwas (z. B. am Desktop-PC), wird das Modul aus der unteren Leiste
+# entfernt.
+first() { local f; for f in "$@"; do [[ -e "$f" ]] && { basename "$f"; return 0; }; done; return 0; }
+bat="$(first /sys/class/power_supply/BAT*)"
+backlight="$(first /sys/class/backlight/*)"
+# CPU-Sensor: AMD k10temp/zenpower (Tctl = temp1), Intel coretemp (Package = temp1)
+temp_dir=""
+for h in /sys/class/hwmon/hwmon*; do
+    case "$(cat "$h/name" 2>/dev/null)" in
+        k10temp|zenpower|coretemp) temp_dir="$(dirname "$(readlink -f "$h")")"; break ;;
+    esac
+done
+
+hardware() {
+    jq --arg bat "$bat" --arg bl "$backlight" --arg temp "$temp_dir" '
+        def drop($m): .["modules-left"] -= [$m] | .["modules-right"] -= [$m];
+        (if $bat  == "" then drop("battery")     else .battery.bat = $bat end)
+      | (if $bl   == "" then drop("backlight")   else .backlight.device = $bl end)
+      | (if $temp == "" then drop("temperature")
+         else .temperature["hwmon-path-abs"] = $temp | .temperature["input-filename"] = "temp1_input" end)'
+}
+
+outputs="$(swaymsg -t get_outputs -r 2>/dev/null || echo '[]')"
+primary="$(jq -r '[ .[] | select(.active) ] as $a
+    | ( [ $a[] | select(.name | startswith("eDP") | not) ][0] // $a[0] ) .name // empty' <<<"$outputs")"
+others="$(jq -c --arg p "$primary" '[ .[] | select(.active and .name != $p) | .name ]' <<<"$outputs")"
+
+if [[ -n "$primary" ]]; then
+    jq -s --arg p "$primary" --argjson o "$others" '
+        .[0] as $top | .[1] as $bottom
+        | [ ($top + { "output": [$p], "modules-right": ($top["modules-right"] + ["tray"]) }) ]
+          + (if ($o | length) > 0 then [ $top + { "output": $o } ] else [] end)
+          + [ $bottom ]' \
+        <(strip "$src/top.jsonc") <(strip "$src/bottom.jsonc" | hardware) > "$out/config.json.tmp"
+else
+    # Kein Sway/keine Outputs bekannt: alles überall (mit Tray)
+    jq -s '.[0] as $top | [ ($top + { "modules-right": ($top["modules-right"] + ["tray"]) }), .[1] ]' \
+        <(strip "$src/top.jsonc") <(strip "$src/bottom.jsonc" | hardware) > "$out/config.json.tmp"
+fi
+if [[ "${1:-}" == --print ]]; then
+    cat "$out/config.json.tmp"; rm -f "$out/config.json.tmp"; exit 0
+fi
+mv "$out/config.json.tmp" "$out/config.json"
+
+# Neu starten (kanshi kann das mehrfach kurz hintereinander auslösen)
+exec 9>"$out/.lock"
+flock -n 9 || exit 0
+pkill -x waybar 2>/dev/null || true
+for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x waybar >/dev/null || break; sleep 0.1; done
+# fd 9 (Lock) NICHT an Waybar vererben
+setsid -f waybar -c "$out/config.json" -s "$out/style.css" >/dev/null 2>&1 9>&-

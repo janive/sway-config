@@ -1,0 +1,46 @@
+/* Anmeldebildschirm ReGreet (openSUSE Tumbleweed) – erzeugt von theme-gen
+   aus der Palette. install.sh --system rendert diese Vorlage IMMER im
+   Dunkelmodus und installiert sie als /etc/greetd/regreet.css.
+   Hintergrundbild: /etc/greetd/regreet.toml ([background]).
+   Gegenstück zu nwg-hello.css.in (Debian). GTK4-CSS, allgemein gehalten. */
+
+* {
+    font-family: "Noto Sans", sans-serif;
+    color: {{fg}};
+}
+
+window {
+    background-color: {{bg}};
+}
+
+/* Anmeldekasten */
+frame, .background > box > box {
+    background-color: alpha({{bg}}, 0.78);
+    border: 1px solid alpha({{border}}, 0.8);
+    border-radius: 14px;
+}
+
+entry, dropdown > button, combobox > box > button {
+    background-color: alpha({{bg_alt}}, 0.95);
+    border: 1px solid {{border}};
+    border-radius: 8px;
+    padding: 8px;
+}
+entry:focus-within {
+    border-color: {{accent}};
+}
+
+button {
+    background-image: none;
+    background-color: alpha({{bg_alt}}, 0.95);
+    border: 1px solid {{border}};
+    border-radius: 8px;
+    padding: 8px 14px;
+}
+button:hover {
+    border-color: {{accent}};
+}
+button.suggested-action {
+    background-color: {{accent}};
+    color: {{accent_fg}};
+}

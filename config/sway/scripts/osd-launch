@@ -1,0 +1,57 @@
+#!/bin/sh
+# swayosd-server (neu) starten – mit dem Stylesheet des aktuellen Modus.
+# Ohne swayosd (openSUSE Tumbleweed) nichts tun: scripts/osd zeigt dann
+# Lautstärke/Helligkeit über mako an.
+#
+# Der Server läuft unter einer kleinen Wächter-Schleife: stirbt er (er ist
+# schon mehrfach still abgestürzt, danach gingen die Lautstärke- und
+# Helligkeitstasten nicht mehr), wird er neu gestartet. Stirbt er mehr als
+# 5-mal binnen 60 s, gibt der Wächter auf.
+#
+# Ausgaben landen in $XDG_STATE_HOME/sway-desktop/swayosd.log, samt
+# Exit-Code bzw. Signal (128+n) bei jedem Ende; das Log des vorigen
+# Aufrufs bleibt als swayosd.log.1 erhalten.
+command -v swayosd-server >/dev/null 2>&1 || exit 0
+state="${XDG_STATE_HOME:-$HOME/.local/state}/sway-desktop"
+style="$state/theme/swayosd.css"
+log="$state/swayosd.log"
+pidfile="${XDG_RUNTIME_DIR:-/tmp}/sway-desktop-osd-launch.pid"
+mkdir -p "$state"
+
+# Vorigen Wächter beenden, dann den Server
+if [ -r "$pidfile" ]; then
+    kill "$(cat "$pidfile")" 2>/dev/null
+    rm -f "$pidfile"
+fi
+pkill -x swayosd-server 2>/dev/null
+
+[ -f "$log" ] && mv -f "$log" "$log.1"
+: >"$log"
+
+(
+    starts=""
+    while :; do
+        echo "=== $(date '+%F %T') swayosd-server gestartet" >>"$log"
+        if [ -r "$style" ]; then
+            swayosd-server --style "$style" >>"$log" 2>&1
+        else
+            swayosd-server >>"$log" 2>&1
+        fi
+        rc=$?
+        now=$(date +%s)
+        echo "=== $(date '+%F %T') swayosd-server beendet (Status $rc)" >>"$log"
+        # Starts der letzten 60 s zählen
+        recent=""
+        for t in $starts $now; do
+            [ $((now - t)) -lt 60 ] && recent="$recent $t"
+        done
+        starts="$recent"
+        if [ "$(echo $starts | wc -w)" -gt 5 ]; then
+            echo "=== zu viele Abstürze, Wächter gibt auf" >>"$log"
+            break
+        fi
+        sleep 1
+    done
+    rm -f "$pidfile"
+) >/dev/null 2>&1 &
+echo $! >"$pidfile"

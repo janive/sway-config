@@ -1,0 +1,5 @@
+# Hintergrundbild für Sway – erste Zeile ohne '#' zählt.
+# Pfad mit ~ erlaubt. Datei fehlt oder Zeile leer → einfarbig aus der Palette.
+# Skalierung: fill (füllt den Bildschirm, schneidet bei anderem Seitenverhältnis
+# oben/unten bzw. links/rechts ab). Andere: fit, stretch, center, tile.
+~/Bilder/Wallpaper/1322308.jpeg fill

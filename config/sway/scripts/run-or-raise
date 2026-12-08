@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Zum Fenster eines Programms springen – läuft es nicht, starten.
+#
+#   run-or-raise <app_id-Regex> <Befehl …>
+#
+# Berücksichtigt nur gekachelte Fenster: Bild-im-Bild, Dialoge und
+# Scratchpad-Fenster (z. B. der org-capture-Frame) bleiben außen vor.
+# Gibt es mehrere passende Fenster, nimmt Sway das zuletzt fokussierte.
+set -uo pipefail
+
+(($# >= 2)) || { echo "Aufruf: ${0##*/} <app_id-Regex> <Befehl …>" >&2; exit 2; }
+re="$1"; shift
+
+# Regex für die Sway-Kriterien: " und \ maskieren
+crit="${re//\\/\\\\}"; crit="${crit//\"/\\\"}"
+
+swaymsg -q "[app_id=\"$crit\" tiling] focus" 2>/dev/null && exit 0
+setsid -f "$@" >/dev/null 2>&1 </dev/null

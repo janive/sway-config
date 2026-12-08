@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Akku-Wächter: Benachrichtigung bei niedrigem Akkustand (über mako).
+#
+# Läuft im Hintergrund (90-autostart.conf) und prüft jede Minute.
+# Ohne Akku (Desktop-PC) beendet es sich sofort.
+# Jede Warnstufe meldet sich nur einmal pro Entladung; beim Laden wird
+# zurückgesetzt.
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# ===================== Konfiguration =====================
+WARN=15        # Prozent: normale Warnung
+CRITICAL=5     # Prozent: dringende Warnung (bleibt stehen, bis weggeklickt)
+INTERVAL=60    # Sekunden zwischen den Prüfungen
+# =========================================================
+
+bat=""
+for b in /sys/class/power_supply/BAT*; do [[ -e "$b/capacity" ]] && { bat="$b"; break; }; done
+[[ -n "$bat" ]] || exit 0
+
+# Nur eine Instanz
+mkdir -p "$SD_STATE"
+exec 9>"$SD_STATE/battery-watch.lock" || exit 0
+flock -n 9 || exit 0
+
+warned=0; critical=0
+while true; do
+    cap="$(cat "$bat/capacity" 2>/dev/null || echo 100)"
+    status="$(cat "$bat/status" 2>/dev/null || echo Unknown)"
+    if [[ "$status" == Discharging ]]; then
+        if (( cap <= CRITICAL && ! critical )); then
+            notify -u critical -i battery-caution "Akku fast leer: ${cap} %" \
+                "Jetzt das Netzteil anschließen – der Laptop geht sonst bald aus."
+            critical=1; warned=1
+        elif (( cap <= WARN && ! warned )); then
+            notify -u normal -i battery-low "Akku niedrig: ${cap} %" \
+                "Bitte bald das Netzteil anschließen."
+            warned=1
+        fi
+    else
+        # lädt, voll oder am Netz: Warnungen zurücksetzen
+        warned=0; critical=0
+    fi
+    sleep "$INTERVAL"
+done

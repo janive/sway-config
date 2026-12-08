@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Standardprogramme für xdg-open aus config/mime-defaults.list setzen.
+# Schreibt per 'xdg-mime default' nach ~/.config/mimeapps.list.
+# Idempotent; wird auch von install.sh aufgerufen.
+#
+#   mime-defaults          setzen
+#   mime-defaults -n       Probelauf: nur anzeigen
+#   mime-defaults --check  aktuelle Zuordnung mit der Liste vergleichen
+#
+# Programme, deren .desktop-Datei fehlt (Paket nicht installiert), werden
+# mit Hinweis übersprungen – nach der Installation einfach erneut aufrufen.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)"
+LIST="$repo/config/mime-defaults.list"
+MIMEAPPS="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"
+
+mode="set"
+case ${1:-} in
+    -n|--dry-run) mode=dry ;;
+    --check)      mode=check ;;
+    "")           ;;
+    *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
+esac
+
+# .desktop-Datei in den üblichen XDG-Verzeichnissen suchen
+desktop_exists() {
+    local d
+    local IFS=:
+    for d in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share} /var/lib/flatpak/exports/share; do
+        [[ -e "$d/applications/$1" ]] && return 0
+    done
+    return 1
+}
+
+missing=() changed=0
+while IFS= read -r line; do
+    line="${line%%#*}"
+    [[ $line == *:* ]] || continue
+    app="${line%%:*}"; app="${app//[[:space:]]/}"
+    read -r -a types <<<"${line#*:}"
+    ((${#types[@]})) || continue
+
+    if ! desktop_exists "$app"; then
+        [[ " ${missing[*]} " == *" $app "* ]] || missing+=("$app")
+        continue
+    fi
+
+    todo=()
+    for t in "${types[@]}"; do
+        [[ "$(xdg-mime query default "$t" 2>/dev/null)" == "$app" ]] || todo+=("$t")
+    done
+    ((${#todo[@]})) || continue
+    changed=$((changed + ${#todo[@]}))
+
+    case $mode in
+        check) printf '  abweichend  %-28s %s\n' "$app" "${todo[*]}" ;;
+        dry)   printf '  [probe] xdg-mime default %s %s\n' "$app" "${todo[*]}" ;;
+        set)   xdg-mime default "$app" "${todo[@]}"
+               printf '  gesetzt  %-28s %d Typ(en)\n' "$app" "${#todo[@]}" ;;
+    esac
+done <"$LIST"
+
+# Doppelte Firefox-Einträge (userapp-Firefox-*.desktop, von Firefox selbst
+# angelegt) aus mimeapps.list entfernen – firefox.desktop übernimmt.
+if [[ $mode == set && -f $MIMEAPPS ]] && grep -q 'userapp-Firefox-' "$MIMEAPPS"; then
+    sed -i -E '/=userapp-Firefox-[^;]*\.desktop;?$/d; s/userapp-Firefox-[^;]*\.desktop;//g' "$MIMEAPPS"
+    echo "  entfernt alte userapp-Firefox-Zuordnungen"
+fi
+
+if ((changed == 0)); then
+    echo "  ok      alle Zuordnungen wie in ${LIST#"$repo"/}"
+fi
+for app in "${missing[@]}"; do
+    echo "  fehlt   $app (Paket nicht installiert, übersprungen)"
+done
+exit 0

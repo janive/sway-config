@@ -1,0 +1,102 @@
+/* Waybar – beide Leisten. Farben (@bg, @fg, …) stellt scripts/waybar-launch
+   aus der Palette voran; hier stehen keine Farbwerte. */
+
+* {
+    /* Symbole: FontAwesome 4.7 (Debian) bzw. Symbols Nerd Font (Tumbleweed) */
+    font-family: "Noto Sans", "FontAwesome", "Symbols Nerd Font", sans-serif;
+    font-size: 15px;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+    transition: none;
+    animation: none;
+}
+
+window#waybar {
+    background: @bg;
+    color: @fg;
+}
+window#waybar.top    { border-bottom: 1px solid @border; }
+window#waybar.bottom { border-top:    1px solid @border; }
+
+tooltip {
+    background: @bg;
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 6px;
+}
+tooltip label { color: @fg; }
+
+/* Arbeitsbereiche */
+#workspaces button {
+    padding: 0 8px;
+    color: @fg_dim;
+    background: transparent;
+}
+#workspaces button:hover    { background: @bg_hover; box-shadow: none; text-shadow: none; }
+#workspaces button.visible  { color: @fg; background: @bg_alt; }
+#workspaces button.focused  { color: @accent_fg; background: @accent; }
+#workspaces button.urgent   { color: @accent_fg; background: @urgent; }
+
+#mode {
+    padding: 0 10px;
+    color: @accent_fg;
+    background: @warning;
+}
+
+/* Alle Module gleich gepolstert */
+#window, #clock, #tray,
+#cpu, #memory, #temperature, #disk,
+#network, #bluetooth, #pulseaudio, #backlight, #battery,
+#power-profiles-daemon,
+#custom-theme, #custom-monitor, #custom-power, #custom-updates, #custom-mail, #custom-marks,
+#idle_inhibitor {
+    padding: 0 8px;
+}
+
+#clock { font-weight: bold; }
+
+/* Marke des aktuellen Fensters: wie der Sway-Modus hervorgehoben */
+#custom-marks { color: @accent_fg; background: @accent; }
+
+/* Text-Buttons rechts unten */
+#custom-theme, #custom-monitor, #custom-power {
+    background: @bg_alt;
+    margin: 3px 2px;
+    border-radius: 4px;
+}
+#custom-theme:hover, #custom-monitor:hover, #custom-power:hover {
+    background: @accent;
+    color: @accent_fg;
+}
+
+/* Updates verfügbar: Akzentfarbe (ohne Updates ist das Modul ausgeblendet) */
+#custom-updates.pending { color: @accent_text; font-weight: bold; }
+
+/* Ungelesene Mails: ebenfalls Akzentfarbe (ohne ungelesene ausgeblendet) */
+#custom-mail.unread { color: @accent_text; font-weight: bold; }
+
+/* Sperre ausgesetzt: deutlich in Warnfarbe, damit man es nicht vergisst */
+#idle_inhibitor.activated { color: @warning; }
+
+/* Zustände */
+#temperature.critical,
+#battery.critical:not(.charging),
+#network.disconnected,
+#pulseaudio.muted       { color: @urgent; }
+#battery.warning:not(.charging) { color: @warning; }
+#battery.charging,
+#battery.plugged        { color: @success; }
+#power-profiles-daemon.performance { color: @warning; }
+#power-profiles-daemon.power-saver { color: @success; }
+#bluetooth.off,
+#bluetooth.disabled     { color: @fg_dim; }
+
+/* Tray: eigener mittelgrauer Hintergrund (siehe tray_bg in der Palette) */
+#tray {
+    background: @tray_bg;
+    margin: 3px 2px;
+    padding: 0 6px;
+    border-radius: 4px;
+}
+#tray > .needs-attention { background: @urgent; }

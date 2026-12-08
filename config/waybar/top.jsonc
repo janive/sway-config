@@ -1,0 +1,59 @@
+// Obere Leiste – auf jedem Monitor.
+// scripts/waybar-launch macht daraus zwei Bars: eine mit Tray für den
+// primären Monitor, eine ohne Tray für alle anderen.
+// Kommentare nur als ganze Zeilen (werden vor dem Einlesen entfernt).
+{
+    "name": "top",
+    "layer": "top",
+    "position": "top",
+    "height": 32,
+    "spacing": 6,
+    "modules-left": ["sway/workspaces", "sway/mode"],
+    "modules-center": ["custom/marks", "sway/window"],
+    "modules-right": ["clock"],
+
+    "sway/workspaces": {
+        // Feste Arbeitsbereiche (config.d/35-workspaces.conf): Nummer + Symbol
+        // (Font Awesome 4.7: Globus, Stift, Sprechblasen), alle anderen nur Nummer.
+        // Schlüssel = voller Sway-Name; neue feste Bereiche hier ergänzen.
+        "disable-scroll": true,
+        "all-outputs": false,
+        "format": "{index}{icon}",
+        "format-icons": {
+            "1:web": " ",
+            "2:emacs": " ",
+            "9:chat": " ",
+            "default": ""
+        }
+    },
+    "sway/mode": {
+        "format": "{}"
+    },
+    "custom/marks": {
+        // Marke(n) des aktuellen Fensters (Super+Shift+M setzt, Super+M springt);
+        // ohne Marke unsichtbar. Tooltip: alle Marken. Läuft dauerhaft.
+        "exec": "~/.config/sway/scripts/waybar-marks",
+        "return-type": "json"
+    },
+    "sway/window": {
+        "max-length": 90,
+        "icon": false
+    },
+    "clock": {
+        "format": "{:L%a %d.%m.%Y  %H:%M}",
+        "locale": "de_DE.UTF-8",
+        "tooltip-format": "<tt>{calendar}</tt>",
+        "calendar": {
+            "mode": "month",
+            "weeks-pos": "left",
+            "format": {
+                "weeks": "<span color='#888888'>{:%V}</span>",
+                "today": "<b><u>{}</u></b>"
+            }
+        }
+    },
+    "tray": {
+        "icon-size": 18,
+        "spacing": 8
+    }
+}

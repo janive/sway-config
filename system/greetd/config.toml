@@ -1,0 +1,15 @@
+# /etc/greetd/config.toml – installiert von ~/git/sway/install.sh --system
+#
+# greetd ist nur der Anmeldedienst; die Oberfläche ist nwg-hello (grafisch),
+# das in einem eigenen kleinen Sway läuft (/etc/nwg-hello/sway-config).
+# PAM: /etc/pam.d/greetd entsperrt den GNOME-Schlüsselbund beim Login.
+
+[terminal]
+# Virtuelle Konsole für den Anmeldebildschirm
+vt = 7
+
+[default_session]
+# LANG für deutsche Wochentage/Monate in Uhr und Datum des Anmeldebildschirms
+command = "env LANG=de_DE.UTF-8 sway -c /etc/nwg-hello/sway-config"
+# Debians Systembenutzer für greetd
+user = "_greetd"

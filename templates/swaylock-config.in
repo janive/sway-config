@@ -1,0 +1,43 @@
+# Erzeugt von theme-gen ({{mode}}) – ~/.config/swaylock/config zeigt hierher.
+# Hintergrund: weichgezeichnetes Hintergrundbild (image=…, von theme-gen
+# unten angehängt), ohne Bild die Palettenfarbe.
+daemonize
+show-failed-attempts
+indicator-caps-lock
+ignore-empty-password
+# Kreis immer zeigen, nicht erst beim Tippen
+indicator-idle-visible
+font=Noto Sans
+font-size=22
+indicator-radius=110
+indicator-thickness=7
+color={{bg_hex}}
+# Halbtransparenter Kreis über dem Bild (RRGGBBAA)
+inside-color={{bg_hex}}aa
+inside-clear-color={{bg_hex}}aa
+inside-ver-color={{bg_hex}}cc
+inside-wrong-color={{bg_hex}}cc
+inside-caps-lock-color={{bg_hex}}aa
+ring-color={{fg_hex}}44
+ring-clear-color={{warning_hex}}
+ring-ver-color={{accent_hex}}
+ring-wrong-color={{urgent_hex}}
+ring-caps-lock-color={{warning_hex}}
+key-hl-color={{accent_hex}}
+bs-hl-color={{urgent_hex}}
+caps-lock-key-hl-color={{warning_hex}}
+caps-lock-bs-hl-color={{urgent_hex}}
+line-color=00000000
+line-clear-color=00000000
+line-ver-color=00000000
+line-wrong-color=00000000
+line-caps-lock-color=00000000
+separator-color=00000000
+text-color={{fg_hex}}
+text-clear-color={{fg_hex}}
+text-ver-color={{fg_hex}}
+text-wrong-color={{urgent_hex}}
+text-caps-lock-color={{warning_hex}}
+layout-bg-color=00000000
+layout-border-color=00000000
+layout-text-color={{fg_hex}}

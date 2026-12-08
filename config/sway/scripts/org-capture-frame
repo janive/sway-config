@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Org-Capture in einem eigenen kleinen Emacs-Frame (Super+Strg+O).
+#
+# Der Frame heißt "org-capture" – daran erkennt ihn Sway
+# (config.d/55-scratchpad.conf: floating, Scratchpad, mittig).
+# Nach Abschluss (C-c C-c) oder Abbruch (C-c C-k, q im Vorlagenmenü)
+# schließt er sich selbst. Die Emacs-Config bleibt dafür unverändert:
+# der nötige Hook wird hier beim Aufruf mitgegeben.
+#
+# Braucht ein laufendes Emacs mit (server-start) – siehe emacs-open.
+# Startet bewusst KEINEN Emacs-Daemon.
+set -uo pipefail
+
+if ! emacsclient --eval t >/dev/null 2>&1; then
+    notify-send -a org-capture "Org-Capture" "Emacs läuft nicht – erst Emacs starten (Super+O)."
+    exit 1
+fi
+
+emacsclient --no-wait -c -F '((name . "org-capture"))' --eval '
+(progn
+  (defun sway-org-capture-frame-schliessen ()
+    "Den org-capture-Frame nach dem Capture schließen."
+    (let ((f (selected-frame)))
+      (when (equal (frame-parameter f (quote name)) "org-capture")
+        (delete-frame f))))
+  (add-hook (quote org-capture-after-finalize-hook) (function sway-org-capture-frame-schliessen))
+  (condition-case nil
+      (progn (org-capture) (delete-other-windows))
+    ((error quit) (sway-org-capture-frame-schliessen))))' >/dev/null 2>&1

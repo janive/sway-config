@@ -1,0 +1,24 @@
+# ~/.config/sway-desktop/local.conf – persönliche Sway-Einstellungen
+#
+# Gehört NICHT ins Repo. install.sh legt die Datei beim ersten Lauf aus
+# local.conf.example an und lässt sie danach in Ruhe.
+#
+# Sway lädt sie direkt nach config.d/00-variables.conf. Variablen von dort
+# lassen sich hier also überschreiben, und sie gelten dann überall.
+# Alles andere (bindsym, for_window, exec …) geht hier auch.
+# Nach Änderungen: Super+Shift+C (neu laden).
+
+# --- Tastaturlayout (Vorgabe: de, ohne tote Tasten) ------------------------
+# Verfügbare Layouts: localectl list-x11-keymap-layouts
+#set $kb_layout  us
+#set $kb_variant ""
+
+# --- Programme -------------------------------------------------------------
+#set $term     foot
+#set $files    thunar
+#set $editor   foot -e nvim
+
+# --- Module ----------------------------------------------------------------
+# Emacs: Arbeitsbereich 2:emacs, Super+O, Org-Capture (Super+Strg+O),
+# Emacs beim Login starten. Siehe config/sway/modules/emacs.conf.
+#include ~/.config/sway/modules/emacs.conf

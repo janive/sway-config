@@ -1,0 +1,13 @@
+# Erzeugt von theme-gen ({{mode}}) – Format RRGGBBAA
+[colors]
+background={{bg_hex}}f2
+text={{fg_hex}}ff
+prompt={{fg_dim_hex}}ff
+placeholder={{fg_dim_hex}}ff
+input={{fg_hex}}ff
+match={{accent_text_hex}}ff
+selection={{accent_hex}}ff
+selection-text={{accent_fg_hex}}ff
+selection-match={{accent_fg_hex}}ff
+counter={{fg_dim_hex}}ff
+border={{border_hex}}ff

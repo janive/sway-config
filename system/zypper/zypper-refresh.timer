@@ -1,0 +1,12 @@
+# Startet zypper-refresh.service kurz nach dem Booten und dann alle 6 Stunden.
+[Unit]
+Description=Paketquellen regelmäßig aktualisieren (zypper refresh)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=6h
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

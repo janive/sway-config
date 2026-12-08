@@ -1,0 +1,30 @@
+# /etc/greetd/regreet-sway-config – Sway nur für den Anmeldebildschirm (ReGreet,
+# openSUSE Tumbleweed). Gegenstück zu system/nwg-hello/sway-config (Debian).
+# Installiert von ~/git/sway/install.sh --system; läuft als Benutzer greeter.
+
+# Deutsches Tastaturlayout – wichtig für das Passwort!
+input type:keyboard {
+    xkb_layout de
+    xkb_variant nodeadkeys
+    xkb_numlock enabled
+}
+input type:touchpad {
+    tap enabled
+    natural_scroll enabled
+}
+seat * xcursor_theme Adwaita 24
+
+# Deckel zu (z. B. am Monitor angedockt): Laptop-Panel aus
+bindswitch --reload --locked lid:on  output eDP-1 disable
+bindswitch --locked lid:off output eDP-1 enable
+
+# Notausgang, falls ReGreet hängt: Super+Shift+E
+bindsym Mod4+Shift+e exec swaynag -t warning \
+    -m 'Anmeldebildschirm: Was möchtest du tun?' \
+    -b 'Ausschalten' 'systemctl poweroff' \
+    -b 'Neu starten' 'systemctl reboot'
+
+# Greeter starten; nach der Anmeldung beendet sich dieses Sway
+exec "regreet; swaymsg exit"
+
+include /etc/sway/config.d/*

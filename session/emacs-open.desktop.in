@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Emacs (laufendes Fenster)
+Comment=Datei im laufenden Emacs öffnen, sonst Emacs starten
+Exec=@SCRIPTS@/emacs-open %F
+Icon=emacs
+Type=Application
+Terminal=false
+NoDisplay=true
+MimeType=text/plain;text/org;text/x-org;text/markdown;

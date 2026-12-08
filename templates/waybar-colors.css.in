@@ -1,0 +1,14 @@
+/* Erzeugt von theme-gen ({{mode}}) */
+@define-color bg          {{bg}};
+@define-color bg_alt      {{bg_alt}};
+@define-color bg_hover    {{bg_hover}};
+@define-color fg          {{fg}};
+@define-color fg_dim      {{fg_dim}};
+@define-color border      {{border}};
+@define-color accent      {{accent}};
+@define-color accent_fg   {{accent_fg}};
+@define-color accent_text {{accent_text}};
+@define-color urgent      {{urgent}};
+@define-color warning     {{warning}};
+@define-color success     {{success}};
+@define-color tray_bg     {{tray_bg}};

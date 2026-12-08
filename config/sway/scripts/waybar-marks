@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Marken für Waybar (custom/marks, obere Leiste neben dem Fenstertitel).
+#
+# Text:    Marke(n) des aktuellen Fensters, z. B. " s" – ohne Marke leer,
+#          dann ist das Modul unsichtbar.
+# Tooltip: alle gesetzten Marken mit Programm und Fenstertitel.
+#
+# Läuft dauerhaft und hört auf Sway-Ereignisse (Fokus, Marke, Arbeitsbereich),
+# statt regelmäßig abzufragen. Gleiche Ausgaben werden nicht wiederholt
+# (Firefox ändert seinen Titel ständig).
+# Marken setzen/springen: config.d/45-marks.conf (Super+Shift+M / Super+M).
+set -uo pipefail
+
+emit() {
+    swaymsg -t get_tree 2>/dev/null | jq -c '
+        def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+        [ .. | objects | select(.focused? == true) | .marks[]? ] as $cur
+        | [ .. | objects | select((.marks? // []) | length > 0)
+            | . as $c | .marks[]
+            | "\(.)  \($c.app_id // $c.window_properties.class // "?")  \(($c.name // "") | .[0:60])" ]
+          | sort as $all
+        | if ($cur | length) == 0 then { text: "" }
+          else { text: (" " + ($cur | join(" "))),
+                 tooltip: ((["Marken (Super+M + Buchstabe springt hin):"] + $all) | join("\n") | esc) }
+          end' || echo '{"text":""}'
+}
+
+last=""
+show() {
+    local out; out="$(emit)"
+    [[ "$out" == "$last" ]] && return
+    last="$out"
+    printf '%s\n' "$out"
+}
+
+show
+swaymsg -t subscribe -m '["window","workspace"]' 2>/dev/null | while read -r _; do show; done

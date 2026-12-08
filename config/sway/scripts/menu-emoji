@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Emoji-Picker für fuzzel (Nachfolger von rofimoji aus der XFCE-Zeit).
+#
+#   menu-emoji           auswählen → in die Zwischenablage + ins aktive Fenster einfügen
+#                        (Emacs/foot: direkt getippt, sonst Strg+V – siehe unten)
+#   menu-emoji --copy    nur in die Zwischenablage
+#   menu-emoji --rebuild Emoji-Liste neu erzeugen
+#
+# Tastenkürzel: Super+,  (wie früher unter XFCE)
+#
+# Daten kommen ausschließlich aus Distributionspaketen, kein Download
+# (gleiche Pfade unter Debian und openSUSE Tumbleweed):
+#   Debian: unicode-cldr-core / Tumbleweed: cldr-emoji-annotation
+#           deutsche Namen + Stichwörter (CLDR annotations, de)
+#   Debian: unicode-data      / Tumbleweed: unicode-emoji
+#           Reihenfolge/Gruppen und Qualifizierung (emoji-test.txt)
+# Die Liste wird einmal erzeugt und unter ~/.cache/sway-desktop/ gespeichert;
+# nach einem Update der Pakete automatisch neu.
+#
+# Hautfarben: nur die neutrale Variante (wie skin-tone = neutral bei rofimoji).
+# Zuletzt benutzte Emojis (max. 10) stehen oben.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+CLDR_DIR=/usr/share/unicode/cldr/common
+EMOJI_TEST=/usr/share/unicode/emoji/emoji-test.txt
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/sway-desktop/emoji-de.txt"
+recent="$SD_STATE/emoji-recent"
+MAX_RECENT=10
+
+build() {
+    mkdir -p "$(dirname "$cache")"
+    python3 -I - "$CLDR_DIR" "$EMOJI_TEST" "$cache.tmp" <<'PY'
+import os, re, sys
+import xml.etree.ElementTree as ET
+
+cldr, emoji_test, out = sys.argv[1:4]
+VS16 = "️"
+SKIN = {chr(c) for c in range(0x1F3FB, 0x1F400)}
+
+def norm(s):
+    return s.replace(VS16, "")
+
+# Deutsche Namen (tts) und Stichwörter aus CLDR
+names = {}
+for sub in ("annotations", "annotationsDerived"):
+    path = os.path.join(cldr, sub, "de.xml")
+    if not os.path.exists(path):
+        continue
+    for a in ET.parse(path).getroot().iter("annotation"):
+        cp, text = a.get("cp"), (a.text or "").strip()
+        if not cp or not text:
+            continue
+        tts, kw = names.setdefault(norm(cp), ["", []])
+        if a.get("type") == "tts":
+            names[norm(cp)][0] = text
+        else:
+            names[norm(cp)][1] = [k.strip() for k in text.split("|") if k.strip()]
+
+# Reihenfolge nach emoji-test.txt (nur vollständig qualifizierte Emojis);
+# ohne die Datei: Reihenfolge aus CLDR
+order = []
+if os.path.exists(emoji_test):
+    rx = re.compile(r"^([0-9A-F ]+?)\s*;\s*fully-qualified\s*#\s*(\S+)")
+    for line in open(emoji_test, encoding="utf-8"):
+        m = rx.match(line)
+        if m:
+            order.append("".join(chr(int(c, 16)) for c in m.group(1).split()))
+else:
+    order = list(names)
+
+lines, seen = [], set()
+for ch in order:
+    if any(c in SKIN for c in ch):
+        continue
+    key = norm(ch)
+    if key in seen or key not in names:
+        continue
+    seen.add(key)
+    tts, kw = names[key]
+    if not tts:
+        continue
+    kw = [k for k in kw if k.lower() != tts.lower()]
+    lines.append(f"{ch} {tts}" + (f"  ({', '.join(kw)})" if kw else ""))
+
+with open(out, "w", encoding="utf-8") as f:
+    f.write("\n".join(lines) + "\n")
+print(f"{len(lines)} Emojis", file=sys.stderr)
+PY
+    mv "$cache.tmp" "$cache"
+}
+
+mode="type"
+case "${1:-}" in
+    --copy)    mode=copy ;;
+    --rebuild) build; exit 0 ;;
+    "")        ;;
+    *) echo "Aufruf: $0 [--copy | --rebuild]" >&2; exit 2 ;;
+esac
+
+[[ -d "$CLDR_DIR/annotations" ]] || {
+    case "$SD_DISTRO" in
+        opensuse) notify -u critical "Emoji" "Paket cldr-emoji-annotation fehlt (sudo zypper install cldr-emoji-annotation)" ;;
+        *)        notify -u critical "Emoji" "Paket unicode-cldr-core fehlt (sudo apt install unicode-cldr-core)" ;;
+    esac
+    exit 1
+}
+
+# Liste (neu) erzeugen, wenn sie fehlt oder die Quelldaten neuer sind
+if [[ ! -s "$cache" || "$CLDR_DIR/annotations/de.xml" -nt "$cache" \
+      || ( -e "$EMOJI_TEST" && "$EMOJI_TEST" -nt "$cache" ) ]]; then
+    build 2>/dev/null
+fi
+
+# Fenster merken, das VOR dem Menü den Fokus hatte (bestimmt die Einfügeart)
+focus_app="$(swaymsg -t get_tree -r 2>/dev/null | jq -r '
+    first(.. | select(.focused? == true)) | .app_id // .window_properties.class // ""' || true)"
+
+touch "$recent"
+sel="$( { cat "$recent"; grep -vxF -f "$recent" "$cache" || true; } | dmenu 'Emoji › ')" || exit 0
+[[ -n "$sel" ]] || exit 0
+emoji="${sel%% *}"
+
+# Zuletzt benutzt: nach oben, doppelte entfernen, auf MAX_RECENT kürzen
+{ printf '%s\n' "$sel"; grep -vxF -- "$sel" "$recent" || true; } | head -n "$MAX_RECENT" > "$recent.tmp"
+mv "$recent.tmp" "$recent"
+
+printf '%s' "$emoji" | wl-copy
+[[ "$mode" == type ]] || exit 0
+
+# Einfügen ins vorher aktive Fenster:
+#  - Direkt tippen (wtype schickt das Zeichen über eine eigene Tastenbelegung)
+#    klappt in GTK-/Terminal-Programmen. Chromium/Electron (Element, Claude,
+#    Signal, VS Code, Browser) zeigen dabei nur Kästchen oder gar nichts.
+#  - Für alle anderen daher: aus der Zwischenablage mit Strg+V einfügen.
+# Programme (app_id/Klasse, Regex), die direkt getippt bekommen:
+TYPE_APPS='^(emacs|Emacs|foot|footclient)$'
+# Programme, bei denen Einfügen Strg+Umschalt+V ist (Terminals):
+SHIFT_PASTE_APPS='^(kitty|Alacritty|org\.gnome\.Console|xterm)$'
+
+# kurz warten, bis fuzzel weg ist und das Fenster wieder den Fokus hat
+sleep 0.15
+if [[ "$focus_app" =~ $TYPE_APPS ]]; then
+    wtype -- "$emoji" && exit 0
+elif [[ "$focus_app" =~ $SHIFT_PASTE_APPS ]]; then
+    wtype -M ctrl -M shift -k v -m shift -m ctrl && exit 0
+else
+    wtype -M ctrl -k v -m ctrl && exit 0
+fi
+notify "Emoji" "$emoji in der Zwischenablage – mit Strg+V einfügen"

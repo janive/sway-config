@@ -1,0 +1,75 @@
+/* Anmeldebildschirm (nwg-hello) – erzeugt von theme-gen aus der Palette.
+   install.sh --system rendert diese Vorlage IMMER im Dunkelmodus und
+   installiert sie als /etc/nwg-hello/nwg-hello.css. */
+
+window {
+    background-color: {{bg}};
+    background-image: url("/usr/local/share/backgrounds/sway-desktop/wallpaper.jpg");
+    background-size: cover;
+    background-position: center;
+}
+
+* {
+    font-family: "Noto Sans", sans-serif;
+    color: {{fg}};
+}
+
+#form-wrapper {
+    background-color: alpha({{bg}}, 0.78);
+    border: 1px solid alpha({{border}}, 0.8);
+    border-radius: 14px;
+    padding: 28px;
+}
+
+entry {
+    background-color: alpha({{bg_alt}}, 0.95);
+    border: 1px solid {{border}};
+    border-radius: 8px;
+    padding: 10px;
+}
+entry:focus {
+    border-color: {{accent}};
+}
+
+button {
+    background: none;
+    background-color: alpha({{bg_alt}}, 0.95);
+    border: 1px solid {{border}};
+    border-radius: 8px;
+    padding: 10px;
+}
+button:hover {
+    background-color: {{bg_hover}};
+}
+
+#login-button {
+    background-color: {{accent}};
+    border-color: {{accent}};
+    color: {{accent_fg}};
+}
+#login-button:hover {
+    background-color: alpha({{accent}}, 0.85);
+}
+
+#power-button {
+    background: none;
+    border: none;
+    border-radius: 8px;
+}
+#power-button:hover {
+    background-color: alpha({{fg}}, 0.12);
+}
+
+#welcome-label {
+    font-size: 40px;
+    text-shadow: 0 1px 4px alpha(black, 0.6);
+}
+#clock-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 34px;
+    text-shadow: 0 1px 4px alpha(black, 0.6);
+}
+#date-label {
+    font-size: 18px;
+    text-shadow: 0 1px 4px alpha(black, 0.6);
+}

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Bildschirm sperren (nur einmal, auch wenn mehrfach ausgelöst).
+# Farben: ~/.config/swaylock/config → erzeugt von theme-gen
+pgrep -x swaylock >/dev/null && exit 0
+exec swaylock -f

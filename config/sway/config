@@ -1,0 +1,27 @@
+# ~/.config/sway/config – Einstiegspunkt
+#
+# Verwaltet im Repo ~/git/sway (Symlink über install.sh).
+# Die eigentliche Konfiguration steckt in config.d/, in dieser Reihenfolge:
+#
+#   00-variables.conf   Mod-Taste, Programme, Pfade, Layout – lädt danach
+#                       ~/.config/sway-desktop/local.conf (Persönliches, Module)
+#   10-theme.conf       Schrift, Rahmen, Farben (Farben kommen aus dem Generator)
+#   20-input.conf       Tastatur, Maus
+#   30-outputs.conf     Hintergrund (Monitorprofile macht kanshi)
+#   35-workspaces.conf  feste Arbeitsbereiche (1:web, 2, 9:chat), assign
+#   40-keybindings.conf Tastenkürzel
+#   45-marks.conf       Marken-Modus (Fenster per Buchstabe anspringen)
+#   50-rules.conf       Fensterregeln (Floating)
+#   55-scratchpad.conf  Scratchpad-Werkzeuge (Dropdown-Terminal, KeePassXC …)
+#   60-idle.conf        swayidle / swaylock
+#   90-autostart.conf   Hintergrunddienste
+#
+# Danach: hosts/<hostname>/sway.d/*.conf (z. B. Touchpad und Deckel beim Laptop).
+
+include ~/.config/sway/config.d/*.conf
+
+# Rechnerspezifisches aus hosts/<hostname>/sway.d/ (Link von install.sh)
+include ~/.config/sway-desktop/host/sway.d/*.conf
+
+# Debian-Standard: Umgebung an systemd/dbus weiterreichen
+include /etc/sway/config.d/*

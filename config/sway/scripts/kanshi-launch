@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# kanshi (neu) starten – optional mit einem bevorzugten Profil.
+#
+#   kanshi-launch            normale Config (~/.config/kanshi/config)
+#   kanshi-launch <profil>   Profil <profil> nach vorn ziehen und anwenden
+#   kanshi-launch --reapply  zuletzt gewählte Variante erneut anwenden
+#                            (nach "swaymsg reload", siehe 90-autostart.conf)
+#
+# Hintergrund: Debians kanshi 1.5 wird ohne kanshictl gebaut, d. h. ein
+# "kanshictl switch" gibt es nicht. kanshi nimmt immer das ERSTE passende
+# Profil. Darum wird eine Kopie der Config erzeugt, in der das gewünschte
+# Profil oben steht, und kanshi damit neu gestartet. Die Wahl bleibt bis zum
+# nächsten Login (oder "Standard" im Menü) gültig – auch beim Ab-/Anstecken.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/kanshi/config"
+current="$SD_STATE/kanshi/current"   # merkt sich die zuletzt benutzte Config
+mkdir -p "$SD_STATE/kanshi"
+want="${1:-}"
+use="$cfg"
+
+# Sway setzt beim Neuladen alle Bildschirme zurück, die nicht in der
+# Sway-Config stehen (also alles, was kanshi eingestellt hat), und kanshi
+# bemerkt das nicht. Ein Neustart von kanshi wendet das Profil wieder an.
+if [[ "$want" == --reapply ]]; then
+    want=""
+    last="$(cat "$current" 2>/dev/null || true)"
+    # Noch nichts gewählt in dieser Sitzung (scripts/session löscht die Datei
+    # beim Login) → kanshi läuft schon richtig, nichts tun
+    [[ -n "$last" && -r "$last" ]] || exit 0
+    use="$last"
+    # Beim allerersten Start der Sitzung läuft kanshi noch nicht – dann nichts tun
+    pgrep -x kanshi >/dev/null || exit 0
+fi
+
+if [[ -n "$want" ]]; then
+    use="$SD_STATE/kanshi/config"
+    # Profilblöcke zerlegen: "profile NAME {" … "}" (schließende Klammer am Zeilenanfang)
+    awk -v want="$want" '
+        /^[[:space:]]*profile[[:space:]]+[^[:space:]{]+[[:space:]]*\{/ {
+            inblk = 1; name = $2; blk = ""
+        }
+        inblk { blk = blk $0 "\n"
+                if ($0 ~ /^\}/) { inblk = 0
+                    if (name == want) first = blk; else rest = rest blk "\n"
+                    found = found || (name == want) }
+                next }
+        { head = head $0 "\n" }
+        END {
+            if (!found) exit 3
+            printf "# Erzeugt von kanshi-launch: Profil \"%s\" zuerst\n%s%s\n%s", want, head, first, rest
+        }' "$cfg" > "$use.tmp" || { rm -f "$use.tmp"; echo "Profil nicht gefunden: $want" >&2; exit 3; }
+    mv "$use.tmp" "$use"
+fi
+
+echo "$use" > "$current"
+pkill -x kanshi 2>/dev/null || true
+for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x kanshi >/dev/null || break; sleep 0.1; done
+setsid -f kanshi -c "$use" >>"$SD_STATE/kanshi.log" 2>&1

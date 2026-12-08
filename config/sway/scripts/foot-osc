@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Wandelt einen [colors]-Abschnitt aus foot.ini in OSC-Escape-Sequenzen um
+# (OSC 10/11/12 = Vorder-/Hintergrund/Cursor, OSC 4 = Palette 0–15).
+#
+#   foot-osc <foot-colors.ini>   → gibt die Sequenzen mit \e-Escapes aus
+set -euo pipefail
+file="$1"
+
+awk -F= '
+    /^[[:space:]]*(#|\[|$)/ { next }
+    {
+        gsub(/[[:space:]]/, "", $1); gsub(/[[:space:]]/, "", $2)
+        k = $1; v = "rgb:" substr($2,1,2) "/" substr($2,3,2) "/" substr($2,5,2)
+        if (k == "foreground")              printf "\\e]10;%s\\a", v
+        else if (k == "background")         printf "\\e]11;%s\\a", v
+        else if (k ~ /^regular[0-7]$/)      printf "\\e]4;%d;%s\\a", substr(k, 8),     v
+        else if (k ~ /^bright[0-7]$/)       printf "\\e]4;%d;%s\\a", substr(k, 7) + 8, v
+    }
+' "$file"

@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Lautstärke, Mikrofon, Helligkeit, Feststelltaste – mit Anzeige (OSD).
+# Gleiche Bedienung wie swayosd-client, damit Tastenkürzel und Waybar
+# auf allen Distributionen dieselben Befehle nutzen.
+#
+#   osd volume raise|lower|mute-toggle
+#   osd mic mute-toggle
+#   osd brightness raise|lower
+#   osd caps
+#
+# Ist swayosd installiert (Debian), geht alles an swayosd-client.
+# Sonst (openSUSE Tumbleweed, kein swayosd-Paket): wpctl bzw. brightnessctl
+# stellen ein, mako zeigt einen Fortschrittsbalken, der sich selbst ersetzt.
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# ===================== Konfiguration =====================
+VOL_STEP=5          # Prozent je Tastendruck
+VOL_MAX=1.0         # 1.0 = 100 %, nicht darüber
+BRIGHT_STEP=5       # Prozent je Tastendruck
+TIMEOUT=1500        # Anzeigedauer in ms
+# =========================================================
+
+what="${1:-}"; action="${2:-}"
+
+if command -v swayosd-client >/dev/null 2>&1; then
+    case "$what" in
+        volume)     exec swayosd-client --output-volume "$action" ;;
+        mic)        exec swayosd-client --input-volume "$action" ;;
+        brightness) exec swayosd-client --brightness "$action" ;;
+        caps)       exec swayosd-client --caps-lock ;;
+    esac
+    echo "Aufruf: osd volume|mic|brightness <aktion> | osd caps" >&2; exit 2
+fi
+
+# --- ohne swayosd: selbst einstellen und per mako anzeigen ------------------
+idfile="${XDG_RUNTIME_DIR:-/tmp}/sway-desktop-osd.id"
+
+# show <symbolname> <text> [prozent]
+show() {
+    local id args=(-a osd -u low -t "$TIMEOUT" -i "$1" -p)
+    id="$(cat "$idfile" 2>/dev/null)"
+    [[ $id =~ ^[0-9]+$ ]] && args+=(-r "$id")
+    [[ -n ${3:-} ]] && args+=(-h "int:value:$3")
+    notify-send "${args[@]}" "$2" > "$idfile.tmp" 2>/dev/null && mv -f "$idfile.tmp" "$idfile"
+}
+
+# Lautstärke/Stummschaltung eines Geräts lesen: "<prozent> <muted 0|1>"
+vol_state() {
+    local out; out="$(wpctl get-volume "$1" 2>/dev/null)" || return 1
+    LC_ALL=C awk '{printf "%d %d\n", $2*100+0.5, ($0 ~ /MUTED/)}' <<<"$out"
+}
+
+case "$what" in
+    volume)
+        dev=@DEFAULT_AUDIO_SINK@
+        case "$action" in
+            raise)       wpctl set-mute "$dev" 0; wpctl set-volume -l "$VOL_MAX" "$dev" "${VOL_STEP}%+" ;;
+            lower)       wpctl set-volume "$dev" "${VOL_STEP}%-" ;;
+            mute-toggle) wpctl set-mute "$dev" toggle ;;
+            *) exit 2 ;;
+        esac
+        read -r pct muted < <(vol_state "$dev") || exit 0
+        if (( muted )); then show audio-volume-muted "Ton aus" 0
+        elif (( pct < 34 )); then show audio-volume-low "Lautstärke $pct %" "$pct"
+        elif (( pct < 67 )); then show audio-volume-medium "Lautstärke $pct %" "$pct"
+        else show audio-volume-high "Lautstärke $pct %" "$pct"; fi ;;
+    mic)
+        dev=@DEFAULT_AUDIO_SOURCE@
+        [[ $action == mute-toggle ]] || exit 2
+        wpctl set-mute "$dev" toggle
+        read -r pct muted < <(vol_state "$dev") || exit 0
+        if (( muted )); then show microphone-sensitivity-muted "Mikrofon aus"
+        else show audio-input-microphone "Mikrofon an"; fi ;;
+    brightness)
+        case "$action" in
+            raise) brightnessctl -q set "${BRIGHT_STEP}%+" ;;
+            lower) brightnessctl -q -n1 set "${BRIGHT_STEP}%-" ;;   # -n1: nie ganz schwarz
+            *) exit 2 ;;
+        esac
+        pct=$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))
+        show display-brightness "Helligkeit $pct %" "$pct" ;;
+    caps)
+        # Nach dem Loslassen der Taste ist der LED-Zustand aktuell
+        led="$(cat /sys/class/leds/*::capslock/brightness 2>/dev/null | sort -r | head -n1)"
+        if [[ $led == 1 ]]; then show input-keyboard "Feststelltaste AN"
+        else show input-keyboard "Feststelltaste aus"; fi ;;
+    *)
+        echo "Aufruf: osd volume|mic|brightness <aktion> | osd caps" >&2; exit 2 ;;
+esac
+exit 0

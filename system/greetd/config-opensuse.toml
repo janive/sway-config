@@ -1,0 +1,17 @@
+# /etc/greetd/config.toml (openSUSE Tumbleweed) – installiert von
+# ~/git/sway/install.sh --system. Gegenstück zu config.toml (Debian).
+#
+# greetd ist nur der Anmeldedienst; die Oberfläche ist ReGreet (GTK4), das in
+# einem eigenen kleinen Sway läuft (/etc/greetd/regreet-sway-config).
+# PAM: /etc/pam.d/greetd (aus system/greetd/pam-opensuse) entsperrt den
+# GNOME-Schlüsselbund beim Login.
+
+[terminal]
+# Virtuelle Konsole für den Anmeldebildschirm
+vt = 7
+
+[default_session]
+# LANG für deutsche Wochentage/Monate in Uhr und Datum des Anmeldebildschirms
+command = "env LANG=de_DE.UTF-8 sway -c /etc/greetd/regreet-sway-config"
+# Tumbleweeds Systembenutzer für Greeter (Paket system-user-greeter)
+user = "greeter"

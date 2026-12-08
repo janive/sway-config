@@ -1,0 +1,2 @@
+# Erzeugt von theme-gen ({{mode}})
+output * bg {{bg_hover}} solid_color

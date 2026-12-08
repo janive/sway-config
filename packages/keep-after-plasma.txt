@@ -1,0 +1,23 @@
+# Pakete, die NICHT aus packages/apt-install.txt kommen, aber das Entfernen
+# von Plasma überleben müssen. Viele davon hat die Debian-Installation
+# (task-kde-desktop/task-desktop) nur als "automatisch" installiert – ohne
+# diese Liste würde 'apt autoremove' sie mitnehmen.
+# remove-plasma.sh markiert alles hier per 'apt-mark manual'.
+
+# --- Programme, die ich nutze (nicht aus Debian, daher nicht in apt-install.txt)
+firefox
+
+# --- System-Werkzeuge, die sonst per autoremove verschwinden würden
+rsync
+sshfs
+smartmontools
+
+
+# --- Login-Manager: bleibt, bis greetd eingerichtet ist (README.org)
+sddm
+
+# --- Allgemeine Debian-Desktop-Basis (nicht KDE-spezifisch)
+task-desktop
+task-laptop
+task-german
+task-german-desktop

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Sway
+Comment=Sway mit Konfiguration aus ~/git/sway
+Exec=@SESSION@
+Type=Application
+DesktopNames=sway

@@ -1,0 +1,42 @@
+# Pakete, die remove-plasma.sh entfernt (purge). Danach räumt
+# 'autoremove' die Abhängigkeiten auf. Muster mit '*' sind erlaubt
+# und beziehen sich nur auf installierte Pakete.
+
+# --- Metapakete
+task-kde-desktop
+task-german-kde-desktop
+kde-standard
+kde-plasma-desktop
+kde-baseapps
+
+# --- Plasma selbst
+plasma-*
+kde-*
+kwin-*
+polkit-kde-agent-1
+xdg-desktop-portal-kde
+kwalletmanager
+sddm-theme-breeze
+breeze
+
+# --- KDE-Programme mit Ersatz in der Sway-Umgebung
+dolphin
+konsole
+kate
+kwrite
+okular
+gwenview
+ark
+kcalc
+kde-spectacle
+kfind
+kinfocenter
+partitionmanager
+print-manager
+akregator
+kmail
+korganizer
+kontact
+
+# --- Nicht genutzt (zog plasma-desktoptheme und viele KDE-Bibliotheken mit)
+kdeconnect

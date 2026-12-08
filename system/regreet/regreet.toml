@@ -1,0 +1,28 @@
+# /etc/greetd/regreet.toml (openSUSE Tumbleweed) – installiert von
+# ~/git/sway/install.sh --system. Aufbau nach der Beispieldatei aus dem
+# regreet-Paket. Farben: /etc/greetd/regreet.css (aus templates/regreet.css.in).
+
+[background]
+# Kopie des eigenen Hintergrundbilds (install.sh, wie bei nwg-hello)
+path = "/usr/local/share/backgrounds/sway-desktop/wallpaper.jpg"
+fit = "Cover"
+
+[GTK]
+application_prefer_dark_theme = true
+cursor_theme_name = "Adwaita"
+font_name = "Noto Sans 13"
+icon_theme_name = "Adwaita"
+theme_name = "Adwaita"
+
+[commands]
+reboot = ["systemctl", "reboot"]
+poweroff = ["systemctl", "poweroff"]
+
+[appearance]
+greeting_msg = "Willkommen"
+
+[widget.clock]
+# strftime-Format, deutsche Namen über LANG aus /etc/greetd/config.toml
+format = "%A, %d. %B  %H:%M"
+resolution = "500ms"
+label_width = 320

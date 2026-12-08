@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Hell/Dunkel umschalten.
+#
+#   theme-switch light|dark   Modus setzen
+#   theme-switch toggle       umschalten
+#   theme-switch restore      gespeicherten Modus anwenden (beim Login)
+#   theme-switch get          aktuellen Modus ausgeben
+#
+# Was umgeschaltet wird:
+#   - gsettings color-scheme + gtk-theme  → GTK3/4, Firefox, Flatpaks (Portal)
+#   - gsettings icon-theme breeze/breeze-dark → Symbole, auch im Waybar-Tray
+#   - qt5ct/qt6ct-Stil Adwaita/Adwaita-Dark → Qt-Apps (beim nächsten Start)
+#   - Sway-Rahmen und Hintergrund (live)
+#   - Waybar (live), mako (live), swayosd (Neustart), fuzzel (nächster Aufruf)
+#   - foot: laufende Fenster live per Escape-Sequenz, neue über foot.ini
+#   - swaylock (nächste Sperre)
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+statefile="$SD_STATE/mode"
+mkdir -p "$SD_STATE"
+current="$(cat "$statefile" 2>/dev/null || echo light)"
+
+case "${1:-toggle}" in
+    light|dark) mode="$1" ;;
+    toggle)     [[ "$current" == dark ]] && mode=light || mode=dark ;;
+    restore)    mode="$current" ;;
+    get)        echo "$current"; exit 0 ;;
+    *) echo "Aufruf: $0 light|dark|toggle|restore|get" >&2; exit 2 ;;
+esac
+
+echo "$mode" > "$statefile"
+"$SD_SCRIPTS/theme-gen" "$mode"
+theme="$SD_STATE/theme"
+
+# --- GTK / Portal ---------------------------------------------------------
+if [[ "$mode" == dark ]]; then
+    gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+    gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark
+    gsettings set org.gnome.desktop.interface icon-theme breeze-dark
+else
+    gsettings set org.gnome.desktop.interface color-scheme prefer-light
+    gsettings set org.gnome.desktop.interface gtk-theme Adwaita
+    gsettings set org.gnome.desktop.interface icon-theme breeze
+fi
+# Symbolthemen: Breeze bzw. Breeze-Dark. Tray-Symbole (nm-applet, udiskie,
+# blueman) sind einfarbig und kommen aus dem Symbolthema, das Waybar über
+# gsettings liest – Adwaita hat für sie keine hellen Varianten.
+
+# Ab hier nur, wenn Sway läuft
+if ! swaymsg -t get_version >/dev/null 2>&1; then
+    exit 0
+fi
+
+# --- Sway: Rahmenfarben und Hintergrund live setzen -----------------------
+while IFS= read -r line; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    swaymsg -q -- "$line"
+done < <(cat "$theme/sway-colors" "$theme/sway-background")
+
+# --- Waybar, mako, swayosd -------------------------------------------------
+"$SD_SCRIPTS/waybar-launch" --style-only
+pkill -USR2 -x waybar || true
+makoctl reload 2>/dev/null || true
+if pgrep -x swayosd-server >/dev/null; then "$SD_SCRIPTS/osd-launch"; fi
+
+# --- foot: laufende Terminals live umfärben -------------------------------
+# Für jede Shell, deren Elternprozess foot ist, die OSC-Farbsequenzen auf
+# ihr Terminal schreiben. foot wertet sie aus wie Ausgaben des Programms.
+osc="$("$SD_SCRIPTS/foot-osc" "$theme/foot-colors.ini")"
+for fpid in $(pgrep -x foot; pgrep -x footclient); do
+    for child in $(pgrep -P "$fpid"); do
+        tty="$(readlink "/proc/$child/fd/0" 2>/dev/null || true)"
+        if [[ "$tty" == /dev/pts/* && -w "$tty" ]]; then
+            printf '%b' "$osc" > "$tty" 2>/dev/null || true
+        fi
+    done
+done
+
+exit 0

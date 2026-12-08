@@ -1,0 +1,48 @@
+# Standardprogramme für xdg-open (Thunar, fzf-Dateisuche, Links …).
+# Gesetzt von config/sway/scripts/mime-defaults (auch aus install.sh).
+#
+# Format:  <programm>.desktop: <mime-typ> <mime-typ> …
+# Mehrere Zeilen pro Programm sind erlaubt. Typ einer Datei herausfinden:
+#   xdg-mime query filetype <datei>      bzw.   file --mime-type <datei>
+
+# --- Ordner
+thunar.desktop: inode/directory
+
+# --- PDF und Dokumente zum Lesen
+org.gnome.Evince.desktop: application/pdf application/x-pdf application/postscript
+org.gnome.Evince.desktop: image/vnd.djvu image/x-djvu application/vnd.comicbook+zip application/vnd.comicbook-rar application/x-cbz application/x-cbr
+com.github.johnfactotum.Foliate.desktop: application/epub+zip application/x-mobipocket-ebook application/x-fictionbook+xml
+
+# --- Bilder
+org.gnome.Loupe.desktop: image/png image/jpeg image/gif image/webp image/svg+xml image/svg+xml-compressed
+org.gnome.Loupe.desktop: image/tiff image/bmp image/heic image/heif image/avif image/jxl image/x-icon image/vnd.microsoft.icon
+org.gnome.Loupe.desktop: image/x-portable-pixmap image/x-portable-graymap image/x-portable-bitmap image/x-tga image/x-exr
+
+# --- Video
+mpv.desktop: video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg
+mpv.desktop: video/ogg video/x-flv video/3gpp video/x-ms-wmv video/mp2t application/vnd.rn-realmedia
+
+# --- Audio
+mpv.desktop: audio/mpeg audio/mp4 audio/x-m4a audio/aac audio/flac audio/x-flac audio/ogg audio/x-vorbis+ogg
+mpv.desktop: audio/opus audio/x-opus+ogg audio/wav audio/x-wav audio/x-ms-wma audio/x-matroska audio/webm
+
+# --- Text und Code: im laufenden Emacs (scripts/emacs-open), sonst neues Emacs
+emacs-open.desktop: text/plain text/markdown text/x-markdown text/org text/x-org text/x-log text/x-readme
+emacs-open.desktop: application/json application/xml text/xml application/yaml application/x-yaml text/x-yaml application/toml
+emacs-open.desktop: application/x-shellscript text/x-shellscript text/x-python text/x-python3 text/x-script.python
+emacs-open.desktop: text/x-c text/x-csrc text/x-chdr text/x-c++src text/x-c++hdr text/x-java text/rust text/x-go
+emacs-open.desktop: text/x-makefile text/x-cmake text/x-tex text/x-lisp text/x-emacs-lisp text/x-diff text/x-patch
+emacs-open.desktop: text/css text/javascript application/javascript application/x-desktop text/x-ini application/x-trash
+
+# --- Office (LibreOffice)
+libreoffice-writer.desktop: application/vnd.oasis.opendocument.text application/vnd.openxmlformats-officedocument.wordprocessingml.document application/msword application/rtf text/rtf
+libreoffice-calc.desktop: application/vnd.oasis.opendocument.spreadsheet application/vnd.openxmlformats-officedocument.spreadsheetml.sheet application/vnd.ms-excel text/csv
+libreoffice-impress.desktop: application/vnd.oasis.opendocument.presentation application/vnd.openxmlformats-officedocument.presentationml.presentation application/vnd.ms-powerpoint
+
+# --- Archive
+org.gnome.FileRoller.desktop: application/zip application/x-tar application/gzip application/x-compressed-tar application/x-bzip2 application/x-bzip2-compressed-tar
+org.gnome.FileRoller.desktop: application/x-xz application/x-xz-compressed-tar application/zstd application/x-zstd-compressed-tar application/x-7z-compressed application/vnd.rar application/x-rar
+
+# --- Web und Mail
+firefox.desktop: x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml
+emacs-mailto.desktop: x-scheme-handler/mailto

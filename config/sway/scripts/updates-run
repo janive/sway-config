@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Updates einspielen – läuft in einem foot-Fenster (Klick auf custom/updates).
+#
+#   updates-run          öffnet foot und führt sich darin mit --in-terminal aus
+#
+# Debian: sudo apt update → sudo apt upgrade (fragt nach) → flatpak update
+# (fragt nach). Bewusst "upgrade" statt "full-upgrade": entfernt nie Pakete.
+# Kann ein Paket nur aktualisiert werden, wenn ein anderes weichen muss, hält
+# apt es zurück ("kept back") – das Skript weist am Ende darauf hin.
+#
+# openSUSE Tumbleweed: sudo zypper refresh → sudo zypper dup (fragt nach;
+# bei Tumbleweed der einzig richtige Weg) → flatpak update. Vor und nach dup
+# legt snapper automatisch Snapshots an (Rücksprung im Bootmenü).
+#
+# Danach wird das Waybar-Modul sofort aktualisiert.
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+if [[ "${1:-}" != --in-terminal ]]; then
+    exec setsid -f foot --title=Updates --app-id=updates "$0" --in-terminal
+fi
+
+bold() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+
+flatpak_update() {
+    if command -v flatpak >/dev/null; then
+        bold "Flatpaks aktualisieren (flatpak update)"
+        flatpak update
+    fi
+}
+
+run_debian() {
+    bold "Paketlisten aktualisieren (sudo apt update)"
+    sudo apt update
+
+    bold "Debian-Pakete aktualisieren (sudo apt upgrade)"
+    local upgraded=0
+    sudo apt upgrade && upgraded=1
+
+    flatpak_update
+
+    # Zurückgehaltene Pakete: nach erfolgreichem "upgrade" noch aktualisierbar
+    # (bei Abbruch durch den Benutzer keine Meldung)
+    local kept
+    mapfile -t kept < <(LC_ALL=C apt list --upgradable 2>/dev/null | tail -n +2 | cut -d/ -f1)
+    if (( upgraded && ${#kept[@]} > 0 )); then
+        bold "Zurückgehalten (${#kept[@]}) – brauchen Entfernen/Ersetzen anderer Pakete"
+        printf '  %s\n' "${kept[@]}"
+        echo "  Prüfen mit:   apt -s full-upgrade      (zeigt nur an)"
+        echo "  Einspielen:   sudo apt full-upgrade    (fragt vorher nach)"
+    fi
+
+    bold "Nicht mehr benötigte Pakete (nur Anzeige)"
+    apt-get -s autoremove 2>/dev/null | awk '/^Remv /{print "  " $2}' | head -20
+    echo "  Entfernen bei Bedarf mit: sudo apt autoremove"
+}
+
+run_opensuse() {
+    bold "Paketquellen aktualisieren (sudo zypper refresh)"
+    sudo zypper refresh
+
+    bold "Tumbleweed aktualisieren (sudo zypper dup)"
+    sudo zypper dup
+
+    flatpak_update
+
+    bold "Neustart nötig? (zypper needs-rebooting)"
+    if zypper needs-rebooting >/dev/null 2>&1; then
+        echo "  Nein."
+    else
+        echo "  Ja – Kernel oder Systembibliotheken wurden erneuert. Bitte neu starten."
+    fi
+    echo "  Bei Problemen: im Bootmenü einen Snapshot von vor dem Update starten,"
+    echo "  dann 'sudo snapper rollback' (siehe README.org)."
+}
+
+case "$SD_DISTRO" in
+    opensuse) run_opensuse ;;
+    *)        run_debian ;;
+esac
+
+# Waybar-Modul sofort neu prüfen lassen (Flatpak inklusive)
+"$(dirname "$(readlink -f "$0")")/updates-check" --refresh
+
+printf '\nFertig. Enter schließt das Fenster. '
+read -r _

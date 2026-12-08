@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Screenshots mit grim/slurp, optional Nachbearbeitung mit swappy.
+#
+#   screenshot area|window|output [edit]
+#
+# Ablage: $(xdg-user-dir PICTURES)/Bildschirmfotos/, zusätzlich Zwischenablage.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+what="${1:-area}"
+edit="${2:-}"
+
+dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Bilder")/Bildschirmfotos"
+mkdir -p "$dir"
+file="$dir/Bildschirmfoto_$(date +%Y-%m-%d_%H-%M-%S).png"
+
+case "$what" in
+    area)
+        geom="$(slurp -d)" || exit 0 ;;
+    window)
+        geom="$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | .rect
+                 | "\(.x),\(.y) \(.width)x\(.height)"' | head -n1)" ;;
+    output)
+        geom="" ;;
+    *)
+        echo "Aufruf: $0 area|window|output [edit]" >&2; exit 2 ;;
+esac
+
+if [[ "$what" == output ]]; then
+    out="$(swaymsg -t get_outputs | jq -r '.[] | select(.focused) | .name')"
+    grim -o "$out" "$file"
+else
+    grim -g "$geom" "$file"
+fi
+
+if [[ "$edit" == edit ]]; then
+    # swappy speichert selbst (Strg+S) und kopiert (Strg+C)
+    swappy -f "$file" -o "$file"
+fi
+
+wl-copy --type image/png < "$file"
+notify -i "$file" "Bildschirmfoto" "Gespeichert: ${file/#$HOME/\~}"

@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Aktuelle Bildschirm-Anordnung als kanshi-Profil speichern.
+#
+#   monitor-save            fragt per Menü nach dem Namen (Super+P → "Anordnung speichern …")
+#   monitor-save <name>     ohne Rückfrage speichern (überschreibt ein gleichnamiges Profil)
+#   monitor-save --print    nur den Profil-Block ausgeben, nichts speichern
+#
+# Typischer Ablauf: in wdisplays anordnen → "Apply" → monitor-save.
+# Das Profil landet in ~/.config/kanshi/config (= Repo hosts/<rechner>/kanshi)
+# am Ende, also HINTER extern-only. Danach wird es sofort aktiviert.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+cfg="$(readlink -f "${XDG_CONFIG_HOME:-$HOME/.config}/kanshi/config")"
+
+# Profil-Block aus dem aktuellen Sway-Zustand bauen.
+# Interne Panels (eDP-*) per Portname, alles andere per Hersteller/Modell/Serie.
+block() {
+    swaymsg -t get_outputs -r | jq -r --arg name "$1" --arg date "$(date '+%F %H:%M')" '
+        def id: if (.name | startswith("eDP")) then .name
+                else "\"\(.make) \(.model) \(.serial)\"" end;
+        "profile \($name) {",
+        "    # gespeichert mit monitor-save am \($date)",
+        ( .[] | if .active then
+              "    output \(id) enable mode \(.current_mode.width)x\(.current_mode.height)@\((.current_mode.refresh / 1000) | round)Hz position \(.rect.x),\(.rect.y) scale \(.scale)"
+          else
+              "    output \(id) disable"
+          end ),
+        "    exec ~/.config/sway/scripts/waybar-launch",
+        "}"'
+}
+
+if [[ "${1:-}" == --print ]]; then
+    block NEUER-NAME
+    exit 0
+fi
+
+name="${1:-}"
+interactive=0
+if [[ -z "$name" ]]; then
+    interactive=1
+    name="$(dinput 'Profilname › ')" || exit 0
+fi
+name="$(tr -d '[:space:]' <<<"$name")"
+[[ -n "$name" ]] || exit 0
+if [[ ! "$name" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    notify -u critical "Monitor" "Ungültiger Name »$name« – nur Buchstaben, Ziffern, - und _"
+    exit 1
+fi
+
+exists=0
+grep -qE "^[[:space:]]*profile[[:space:]]+${name}[[:space:]]*\{" "$cfg" && exists=1
+if (( exists && interactive )); then
+    ok="$(printf '%s\n' "Nein" "Ja, überschreiben" | dmenu "»$name« gibt es schon › ")" || exit 0
+    [[ "$ok" == "Ja, überschreiben" ]] || exit 0
+fi
+
+# Altes Profil gleichen Namens entfernen, neues ans Ende hängen
+tmp="$(mktemp "$cfg.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+awk -v want="$name" '
+    /^[[:space:]]*profile[[:space:]]+[^[:space:]{]+[[:space:]]*\{/ && $2 == want { skip = 1 }
+    skip { if ($0 ~ /^\}/) { skip = 0; drop_blank = 1 }; next }
+    drop_blank && /^[[:space:]]*$/ { drop_blank = 0; next }
+    { drop_blank = 0; print }
+' "$cfg" > "$tmp"
+# genau eine Leerzeile vor dem neuen Block
+sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$tmp"
+{ echo; block "$name"; } >> "$tmp"
+mv "$tmp" "$cfg"
+trap - EXIT
+
+"$SD_SCRIPTS/kanshi-launch" "$name"
+notify "Monitor" "Profil »$name« gespeichert und aktiv.
+Liegt im Repo ~/git/sway – bei Gelegenheit committen."
+echo "Gespeichert: $name → $cfg"

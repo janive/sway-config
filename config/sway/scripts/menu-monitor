@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Monitorprofil wählen (kanshi). Profile: ~/.config/kanshi/config
+#
+# "Standard" startet kanshi mit der normalen Config (erstes passendes
+# Profil, wie beim Login). Siehe kanshi-launch für die Umsetzung.
+# "Anordnen (wdisplays)" öffnet das grafische Werkzeug,
+# "Anordnung speichern …" übernimmt den aktuellen Zustand als Profil
+# (scripts/monitor-save).
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# Profilnamen direkt aus der kanshi-Config lesen, damit neue Profile
+# automatisch im Menü erscheinen.
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/kanshi/config"
+mapfile -t profiles < <(sed -n 's/^[[:space:]]*profile[[:space:]]\+\([^[:space:]{]\+\).*/\1/p' "$cfg")
+
+save="Anordnung speichern …"
+arrange="Anordnen (wdisplays)"
+choice="$(printf '%s\n' "${profiles[@]}" "Standard" "$arrange" "$save" | dmenu 'Monitor › ')" || exit 0
+[[ -n "$choice" ]] || exit 0
+
+case "$choice" in
+    "$arrange") exec wdisplays ;;
+    "$save")    exec "$SD_SCRIPTS/monitor-save" ;;
+esac
+
+if [[ "$choice" == Standard ]]; then
+    "$SD_SCRIPTS/kanshi-launch"
+    notify "Monitor" "Standardprofile (wie beim Login)"
+    exit 0
+fi
+
+"$SD_SCRIPTS/kanshi-launch" "$choice"
+sleep 1.5
+# Hat kanshi das Profil angewendet? (Log-Zeile "configuration for profile … applied")
+if tail -n 20 "$SD_STATE/kanshi.log" 2>/dev/null | grep -q "profile '$choice' applied"; then
+    notify "Monitor" "Profil: $choice"
+else
+    notify -u critical "Monitor" "Profil »$choice« passt nicht zu den angeschlossenen Bildschirmen – kanshi nimmt das nächste passende."
+fi

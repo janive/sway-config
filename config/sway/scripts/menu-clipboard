@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Zwischenablage-Verlauf (cliphist).
+#
+#   menu-clipboard            Verlauf zeigen; Auswahl → wieder in die Zwischenablage.
+#                             Oben zusätzlich: "Eintrag löschen …", "Verlauf leeren …"
+#   menu-clipboard --delete   direkt einen Eintrag zum Löschen wählen
+#   menu-clipboard --clear    Verlauf leeren (mit Rückfrage)
+#
+# Tastenkürzel: Super+V (Verlauf), Super+Shift+V (Eintrag löschen)
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+DEL="✕ Eintrag löschen …"
+CLR="✕ Verlauf leeren …"
+
+delete_entry() {
+    local sel
+    sel="$(cliphist list | dmenu 'Löschen › ')" || return 0
+    [[ -n "$sel" ]] || return 0
+    printf '%s\n' "$sel" | cliphist delete
+    notify "Zwischenablage" "Eintrag gelöscht"
+}
+
+clear_history() {
+    local n ok
+    n="$(cliphist list | wc -l)"
+    ok="$(printf '%s\n' "Nein" "Ja, alle $n Einträge löschen" | dmenu 'Verlauf leeren? › ')" || return 0
+    [[ "$ok" == Ja,* ]] || return 0
+    cliphist wipe
+    # aktuellen Inhalt der Zwischenablage ebenfalls leeren
+    wl-copy --clear 2>/dev/null || true
+    notify "Zwischenablage" "Verlauf geleert"
+}
+
+case "${1:-}" in
+    --delete) delete_entry; exit 0 ;;
+    --clear)  clear_history; exit 0 ;;
+esac
+
+# Aktionen stehen oben; Verlaufseinträge erkennt man an "ID<Tab>Inhalt".
+sel="$( { printf '%s\n' "$DEL" "$CLR"; cliphist list; } | dmenu 'Zwischenablage › ')" || exit 0
+case "$sel" in
+    "")     exit 0 ;;
+    "$DEL") delete_entry ;;
+    "$CLR") clear_history ;;
+    *)      printf '%s\n' "$sel" | cliphist decode | wl-copy ;;
+esac

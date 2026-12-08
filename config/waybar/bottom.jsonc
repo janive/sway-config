@@ -1,0 +1,155 @@
+// Untere Leiste – auf jedem Monitor.
+// Symbole: Font Awesome 4.7 (Debian: fonts-font-awesome, Tumbleweed: Symbols
+// Nerd Font aus nerdfonts-symbolsonly-fonts – gleiche Codepunkte), Buttons als Text.
+// Klick auf ein Modul öffnet das passende Programm.
+// Rechnerabhängiges (Akku, Helligkeit, Temperatursensor) ergänzt
+// scripts/waybar-launch beim Start automatisch.
+{
+    "name": "bottom",
+    "layer": "top",
+    "position": "bottom",
+    "height": 30,
+    "spacing": 4,
+    "modules-left": ["cpu", "memory", "temperature", "disk"],
+    "modules-center": [],
+    "modules-right": [
+        "custom/mail", "custom/updates",
+        "network", "bluetooth", "pulseaudio", "backlight", "battery",
+        "power-profiles-daemon",
+        "idle_inhibitor",
+        "custom/theme", "custom/monitor", "custom/power"
+    ],
+
+    "cpu": {
+        "interval": 5,
+        "format": " {usage}%",
+        "tooltip": true,
+        "on-click": "foot --title=btop -e btop"
+    },
+    "memory": {
+        "interval": 10,
+        "format": " {percentage}%",
+        "tooltip-format": "RAM {used:0.1f} von {total:0.1f} GiB\nSwap {swapUsed:0.1f} von {swapTotal:0.1f} GiB",
+        "on-click": "foot --title=btop -e btop"
+    },
+    "temperature": {
+        // Sensor (hwmon-path-abs, input-filename) setzt waybar-launch je Rechner
+        "critical-threshold": 90,
+        "interval": 5,
+        "format": " {temperatureC}°C",
+        "tooltip-format": "CPU-Temperatur",
+        "on-click": "foot --title=btop -e btop"
+    },
+    "disk": {
+        "path": "/",
+        "interval": 60,
+        "format": " {free}",
+        "tooltip-format": "{path}: {used} von {total} belegt ({percentage_used}%)",
+        "on-click": "foot --title=ncdu -e ncdu --color dark-bg -x ~"
+    },
+
+    "network": {
+        "interval": 5,
+        "format-wifi": " {essid}",
+        "format-ethernet": " LAN",
+        "format-linked": " keine IP",
+        "format-disconnected": " offline",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}/{cidr} über {gwaddr}",
+        "tooltip-format-ethernet": "{ifname}\n{ipaddr}/{cidr} über {gwaddr}",
+        "tooltip-format-disconnected": "Keine Verbindung",
+        "on-click": "nm-connection-editor"
+    },
+    "bluetooth": {
+        "format": "",
+        "format-off": " aus",
+        "format-disabled": " aus",
+        "format-connected": " {device_alias}",
+        "format-connected-battery": " {device_alias} {device_battery_percentage}%",
+        "tooltip-format": "{controller_alias}: {status}",
+        "tooltip-format-connected": "{controller_alias}: {num_connections} verbunden\n{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "on-click": "blueman-manager"
+    },
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": " stumm",
+        "format-icons": { "default": ["", "", ""] },
+        "tooltip-format": "{desc}",
+        "on-click": "~/.config/sway/scripts/scratch-toggle '^(org[.]pulseaudio[.]pavucontrol|pavucontrol)$' -- pavucontrol",
+        "on-click-right": "~/.config/sway/scripts/osd volume mute-toggle",
+        "on-scroll-up": "~/.config/sway/scripts/osd volume raise",
+        "on-scroll-down": "~/.config/sway/scripts/osd volume lower"
+    },
+    "backlight": {
+        // Gerät setzt waybar-launch; ohne Hintergrundbeleuchtung (Desktop) entfällt das Modul
+        "format": " {percent}%",
+        "tooltip-format": "Helligkeit Laptop-Display",
+        "on-scroll-up": "~/.config/sway/scripts/osd brightness raise",
+        "on-scroll-down": "~/.config/sway/scripts/osd brightness lower"
+    },
+    "battery": {
+        // Akku setzt waybar-launch; ohne Akku (Desktop) entfällt das Modul
+        "interval": 30,
+        "states": { "warning": 25, "critical": 10 },
+        "format": "{icon} {capacity}%",
+        "format-charging": " {capacity}%",
+        "format-plugged": " {capacity}%",
+        "format-icons": ["", "", "", "", ""],
+        "tooltip-format": "{timeTo}\n{power:.1f} W"
+    },
+    "power-profiles-daemon": {
+        "format": "{icon}",
+        "tooltip-format": "Energieprofil: {profile}\nKlick: wechseln",
+        "format-icons": {
+            "default": "",
+            "performance": "",
+            "balanced": "",
+            "power-saver": ""
+        }
+    },
+
+    "idle_inhibitor": {
+        // Klick: Bildschirmsperre und Abschalten aussetzen (Video, Call,
+        // Präsentation); erneuter Klick schaltet zurück. Gilt, solange es an ist.
+        "format": "{icon}",
+        "format-icons": { "activated": "\uf06e", "deactivated": "\uf070" },
+        "tooltip-format-activated": "Bildschirm bleibt an – keine Sperre\nKlick: wieder normal",
+        "tooltip-format-deactivated": "Sperre nach 10 min, aus nach 15 min\nKlick: wach halten"
+    },
+    "custom/mail": {
+        // Ungelesene Mails im Posteingang (mu4e, siehe ~/git/emacs_config/EMAIL.org).
+        // Ohne ungelesene Mails ausgeblendet. Signal 10 kommt von mail-abgleich.
+        "exec": "~/.config/sway/scripts/mail-check",
+        "return-type": "json",
+        "interval": 10,
+        "signal": 10,
+        "on-click": "~/.config/sway/scripts/mail-open",
+        "on-click-right": "systemctl --user start --no-block mail-abgleich.service"
+    },
+    "custom/updates": {
+        "exec": "~/.config/sway/scripts/updates-check",
+        "return-type": "json",
+        "interval": 1800,
+        "signal": 9,
+        "on-click": "~/.config/sway/scripts/updates-run",
+        "on-click-right": "~/.config/sway/scripts/updates-check --refresh"
+    },
+    "custom/theme": {
+        "exec": "~/.config/sway/scripts/waybar-theme-status",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 8,
+        "on-click": "~/.config/sway/scripts/theme-switch toggle",
+        "on-click-right": "~/.config/sway/scripts/menu-theme"
+    },
+    "custom/monitor": {
+        "format": "Monitor",
+        "tooltip-format": "Monitorprofil wählen (Super+P)",
+        "on-click": "~/.config/sway/scripts/menu-monitor"
+    },
+    "custom/power": {
+        "format": "Power",
+        "tooltip-format": "Sperren, Abmelden, Neustart … (Super+Shift+E)",
+        "on-click": "~/.config/sway/scripts/menu-power"
+    }
+}

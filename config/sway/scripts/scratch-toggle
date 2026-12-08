@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Scratchpad-Werkzeug ein-/ausblenden – läuft es nicht, starten.
+#
+#   scratch-toggle <app_id-Regex> [--title <Regex>] -- <Befehl …>
+#
+# Größe, Position und "ab ins Scratchpad" legen die for_window-Regeln in
+# config.d/55-scratchpad.conf fest; dieses Skript schaltet nur um:
+#   1. Fenster im Scratchpad → zeigen bzw. (schon sichtbar hier) verstecken
+#   2. Fenster da, aber nicht im Scratchpad (z. B. gekachelt) → hineinlegen
+#      und zeigen
+#   3. kein Fenster (auch: ins Tray minimiert) → Befehl starten
+set -uo pipefail
+
+usage() { echo "Aufruf: ${0##*/} <app_id-Regex> [--title <Regex>] -- <Befehl …>" >&2; exit 2; }
+(($# >= 3)) || usage
+# Regex für die Sway-Kriterien: " und \ maskieren
+q() { local s="${1//\\/\\\\}"; printf '%s' "${s//\"/\\\"}"; }
+
+crit="app_id=\"$(q "$1")\""; shift
+if [[ "${1:-}" == --title ]]; then
+    (($# >= 2)) || usage
+    crit+=" title=\"$(q "$2")\""; shift 2
+fi
+[[ "${1:-}" == -- ]] || usage
+shift
+(($#)) || usage
+
+swaymsg -q "[$crit] scratchpad show" 2>/dev/null && exit 0
+swaymsg -q "[$crit] floating enable, move scratchpad, scratchpad show" 2>/dev/null && exit 0
+setsid -f "$@" >/dev/null 2>&1 </dev/null

@@ -1,0 +1,11 @@
+# Zeitgesteuertes Hell/Dunkel (Ersatz für darkman, das es in Trixie nicht gibt).
+# Instanz = Modus: theme-auto@light.service / theme-auto@dark.service
+# Wird nur von den Timern gestartet; läuft nur in der Sway-Sitzung.
+[Unit]
+Description=Sway: Darstellung auf %i umschalten
+
+[Service]
+Type=oneshot
+# In Plasma (XDG_CURRENT_DESKTOP=KDE) nichts tun
+ExecCondition=/bin/sh -c 'test "$XDG_CURRENT_DESKTOP" = sway'
+ExecStart=%h/.config/sway/scripts/theme-switch %i

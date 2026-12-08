@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Nachtlicht mit wlsunset: on | off | toggle
+# Standort: Mitte Deutschlands als Platzhalter – auf den eigenen Ort
+# anpassen (Breite/Länge), davon hängen Sonnenauf- und -untergang ab.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+LAT=51.2
+LON=10.4
+TEMP_NIGHT=4000   # Kelvin nachts
+TEMP_DAY=6500     # Kelvin tagsüber
+
+case "${1:-toggle}" in
+    on)
+        pgrep -x wlsunset >/dev/null || { wlsunset -l "$LAT" -L "$LON" -t "$TEMP_NIGHT" -T "$TEMP_DAY" >/dev/null 2>&1 & disown; }
+        notify "Nachtlicht" "an" ;;
+    off)
+        pkill -x wlsunset || true
+        notify "Nachtlicht" "aus" ;;
+    toggle)
+        if pgrep -x wlsunset >/dev/null; then "$0" off; else "$0" on; fi ;;
+    *) echo "Aufruf: $0 on|off|toggle" >&2; exit 2 ;;
+esac

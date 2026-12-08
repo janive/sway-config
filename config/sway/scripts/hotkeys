@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Tastenkürzel-Übersicht (config/sway/hotkeys.md) in einem schwebenden
+# foot-Fenster anzeigen (Sway-Regel app_id="hotkeys").
+#
+#   hotkeys           Tastenkürzel Super+? – ist das Fenster schon offen,
+#                     wird es geschlossen (Umschalter)
+#   hotkeys --inner   Anzeige im Terminal (intern)
+#
+# Anzeige mit bat (Debian: batcat), sonst less. Theme "ansi" übernimmt die
+# Farben von foot und passt damit automatisch zu Hell/Dunkel.
+# Bedienung: q schließt, / sucht, Pfeile/Bild↑↓ blättern.
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+file="$SD_SCRIPTS/../hotkeys.md"
+
+if [[ ${1:-} == --inner ]]; then
+    bat=""
+    if command -v batcat >/dev/null 2>&1; then bat=batcat
+    elif command -v bat >/dev/null 2>&1; then bat=bat
+    fi
+    if [[ -n $bat ]]; then
+        exec "$bat" --language=md --theme=ansi --style=plain --paging=always \
+            --pager="less -R --tilde -+F" "$file"
+    fi
+    exec less --tilde "$file"
+fi
+
+# Schon offen? Dann schließen.
+if swaymsg -q '[app_id="^hotkeys$"] kill' 2>/dev/null; then
+    exit 0
+fi
+
+exec foot --app-id=hotkeys --title=Tastenkürzel "$(readlink -f "$0")" --inner

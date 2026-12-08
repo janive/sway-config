@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Dateien und mailto:-Links im laufenden Emacs öffnen – für xdg-open
+# (emacs-open.desktop, emacs-mailto.desktop).
+#
+#   emacs-open <datei>…          Dateien öffnen
+#   emacs-open --mailto <url>    neue Mail aus einem mailto:-Link
+#
+# Läuft Emacs mit Server ((server-start) in ~/.config/emacs/init.el),
+# geht alles per emacsclient in dieses Emacs und Sway holt das Fenster nach
+# vorn. Sonst startet ein normales Emacs – nie ein Emacs-Daemon (anders als
+# emacsclient*.desktop aus Debian mit -a "").
+set -uo pipefail
+
+running() { emacsclient --eval t >/dev/null 2>&1; }
+focus()   { swaymsg -q '[app_id="emacs"] focus' 2>/dev/null || true; }
+
+if [[ ${1:-} == --mailto ]]; then
+    url="${2:-mailto:}"
+    if running; then
+        # browse-url-mail statt message-mailto: dekodiert Umlaute richtig
+        # (rfc6068) und beachtet mail-user-agent. Die URL geht als eigenes
+        # Argument mit, nicht in den Lisp-Ausdruck eingesetzt.
+        emacsclient --no-wait --eval "(browse-url-mail (pop server-eval-args-left))" "$url" >/dev/null 2>&1
+        focus
+    else
+        setsid -f emacs --eval "(browse-url-mail (pop command-line-args-left))" "$url" >/dev/null 2>&1 </dev/null
+    fi
+    exit 0
+fi
+
+if running; then
+    if (($#)); then
+        emacsclient --no-wait "$@" >/dev/null 2>&1
+    fi
+    focus
+else
+    setsid -f emacs "$@" >/dev/null 2>&1 </dev/null
+fi

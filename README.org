@@ -1,0 +1,1224 @@
+#+TITLE: Sway-Desktop für Debian 13 und openSUSE Tumbleweed
+#+LANGUAGE: de
+#+STARTUP: overview
+
+Komplette Sway-Umgebung für Debian 13 Trixie (und openSUSE Tumbleweed), die
+Plasma ersetzen soll. Alle Configs liegen in diesem Repo und werden per
+Symlink nach =~/.config= gebracht. Plasma bleibt vorerst als zweite Sitzung
+nutzbar. Gebaut für ein ThinkPad T14 Gen 5 (AMD) und einen Gaming-PC, aber so
+angelegt, dass es auf anderen Rechnern und für andere Leute läuft – siehe
+[[*Für andere: übernehmen und anpassen][Für andere: übernehmen und anpassen]]. Lizenz: 0BSD (=LICENSE=), also
+ohne Bedingungen frei verwendbar.
+
+* Überblick
+
+** Aufbau des Repos
+
+| Pfad                           | Inhalt                                                          |
+|--------------------------------+-----------------------------------------------------------------|
+| =packages/apt-install.txt=       | Alle Pakete der Sway-Umgebung (Debian)                          |
+| =packages/opensuse/=             | Paket- und Flatpak-Liste für openSUSE Tumbleweed                |
+| =packages/keep-after-plasma.txt= | Was zusätzlich das Entfernen von Plasma überleben muss          |
+| =packages/plasma-remove.txt=     | Was beim Entfernen von Plasma weg soll                          |
+| =install-packages.sh=            | Pakete installieren (apt bzw. zypper + Flatpak, + Rechnerliste)   |
+| =install.sh=                     | Symlinks anlegen (idempotent, mit Backup)                       |
+| =local.conf.example=             | Vorlage für die persönliche =~/.config/sway-desktop/local.conf=   |
+| =remove-plasma.sh=               | Plasma entfernen – standardmäßig nur Probelauf                  |
+| =colors/*.palette=               | *Die* Stelle für alle Farben (hell und dunkel), je Schema         |
+| =templates/*.in=                 | Vorlagen für farbabhängige Dateien                              |
+| =config/sway/=                   | Sway-Config, =config.d/=, =scripts/=                                |
+| =config/sway/modules/=           | Optionale Teile (=emacs.conf=), eingeschaltet in =local.conf=       |
+| =config/waybar/=                 | =top.jsonc=, =bottom.jsonc=, =style.css=                              |
+| =hosts/<rechner>/=               | Rechnerspezifisches: =kanshi= (Monitorprofile), =sway.d/=           |
+| =hosts/default/=                 | Vorlage für einen neuen Rechner                                 |
+| =config/mime-defaults.list=      | Standardprogramme für xdg-open                                  |
+| =config/foot/=, =fuzzel/=          | Terminal, Launcher (mako: =templates/mako-config.in=)             |
+| =config/xdg-desktop-portal/=     | =sway-portals.conf= (nur für Sway)                                |
+| =systemd/=                       | Timer für zeitgesteuertes Hell/Dunkel (nicht aktiviert)         |
+| =session/=                       | Sitzungseintrag „Sway“ für den Anmeldebildschirm                |
+| =system/=                        | greetd + nwg-hello bzw. ReGreet, zypper-Timer (=install.sh --system=) |
+
+** Symlinks nach der Installation
+
+| Ziel                                           | zeigt auf                                                 |
+|------------------------------------------------+-----------------------------------------------------------|
+| =~/.config/sway=                                 | =config/sway=                                               |
+| =~/.config/waybar=, =foot=, =fuzzel=                 | jeweiliges Verzeichnis unter =config/=                      |
+| =~/.config/kanshi/config=                        | =hosts/<rechner>/kanshi=                                    |
+| =~/.config/sway-desktop/host=                    | =hosts/<rechner>/= (Sway bindet =sway.d/*.conf= ein)          |
+| =~/.config/sway-desktop/local.conf=              | kein Link: eigene Datei aus =local.conf.example=            |
+| =~/.config/xdg-desktop-portal/sway-portals.conf= | =config/xdg-desktop-portal/sway-portals.conf=               |
+| =~/.config/swaylock/config=, =mako/config=         | erzeugte Dateien unter =~/.local/state/sway-desktop/theme/= |
+| =~/.config/qt5ct/qt5ct.conf=, =qt6ct/qt6ct.conf=   | erzeugte Dateien unter =~/.local/state/…=                   |
+| =~/.config/systemd/user/theme-auto*=             | =systemd/=                                                  |
+
+Erzeugte Dateien (Farben, Waybar-Config) liegen unter
+=~/.local/state/sway-desktop/= und gehören nicht ins Repo.
+
+* Für andere: übernehmen und anpassen
+
+Die Config ist auf zwei Rechner zugeschnitten, läuft aber auch woanders.
+Kurz gesagt: Repo klonen, Pakete installieren, =install.sh= laufen lassen,
+dann =~/.config/sway-desktop/local.conf= anpassen.
+
+#+begin_src sh
+git clone <repo-url> ~/git/sway && cd ~/git/sway
+./install-packages.sh -s && ./install-packages.sh   # Debian 13 oder Tumbleweed
+./install.sh -n                                      # Probelauf
+./install.sh                                         # Symlinks, local.conf, Theme
+./install.sh --system                                # optional: Sitzung, greetd (sudo)
+#+end_src
+
+Vorhandene Configs (=~/.config/sway=, =waybar=, =foot=, =fuzzel= …) verschiebt
+=install.sh= nach =<name>.bak-<datum>= – nichts geht verloren.
+
+| Was                    | Wo anpassen                                                               |
+|------------------------+---------------------------------------------------------------------------|
+| Tastaturlayout         | =local.conf=: =set $kb_layout us=, =set $kb_variant ""= (Vorgabe: =de=, =nodeadkeys=) |
+| Terminal, Editor …     | =local.conf=: =set $term …=, =set $editor …= (Variablen aus =00-variables.conf=) |
+| Emacs                  | =local.conf=: Zeile =include ~/.config/sway/modules/emacs.conf=              |
+| Monitore, Laptop       | =hosts/<hostname>/= – legt =install.sh= aus =hosts/default/= an              |
+| Tray-Programme         | =scripts/autostart-apps= bzw. =hosts/<hostname>/autostart-apps=              |
+| Pakete                 | =packages/=, z. B. Emacs oder Element auskommentieren                        |
+| Farben                 | =colors/*.palette= (siehe [[*Farbschema tauschen][Farbschema tauschen]])                         |
+| Mail in Waybar         | Maildir-Pfad oben in =scripts/mail-check= (ohne Maildir: unsichtbar)        |
+
+- *local.conf* gehört nicht ins Repo. =install.sh= legt sie beim ersten Lauf
+  aus =local.conf.example= an: mit Emacs-Modul, wenn Emacs installiert ist,
+  und mit dem Tastaturlayout aus =localectl=, wenn es nicht =de= ist. Danach
+  fasst =install.sh= sie nicht mehr an. Sway lädt sie direkt nach
+  =00-variables.conf=, Variablen gelten also überall.
+- *Ohne Emacs* fehlen nur: Arbeitsbereich „2:emacs“, Super+O, Org-Capture
+  (Super+Strg+O) und das Öffnen von Text-Dateien und =mailto:= in Emacs.
+  Super+Shift+Enter startet dann =$VISUAL= bzw. =$EDITOR= im Terminal
+  (sonst nano).
+- *Rechnerspezifisches* (=hosts/<hostname>/=) ist nicht im Repo, nur die
+  Vorlage =hosts/default/= (siehe [[*Mehrere Rechner (Laptop, Gaming-PC)][Mehrere Rechner]]).
+- Kommentare und Menüs sind deutsch.
+
+** Weitergeben
+
+Als Archiv:
+
+#+begin_src sh
+git archive --prefix=sway/ -o ~/sway-config.tar.gz HEAD
+#+end_src
+
+* Programme
+
+Alles aus Debian 13 Trixie (main) bzw. trixie-backports, bevorzugt GTK.
+
+| Zweck                      | Paket(e)                                                                     | Bemerkung                                      |
+|----------------------------+------------------------------------------------------------------------------+------------------------------------------------|
+| Compositor                 | sway, xwayland                                                               | Sway 1.10                                      |
+| Hintergrund                | swaybg                                                                       | Bild aus =config/sway/wallpaper=                 |
+| Leerlauf / Sperre          | swayidle, swaylock                                                           | 10 min sperren, 15 min Bildschirm aus          |
+| Monitorprofile             | kanshi                                                                       | Super+P                                        |
+| Bildschirme anordnen (GUI) | wdisplays                                                                    | nur zum Ausprobieren, speichert nicht          |
+| Leisten                    | waybar                                                                       | oben + unten auf jedem Monitor                 |
+| Launcher / Menüs           | fuzzel                                                                       | rofi 1.7.5 in Trixie ist nur X11               |
+| Benachrichtigungen         | mako-notifier, libnotify-bin                                                 |                                                |
+| OSD Lautstärke/Helligkeit  | swayosd                                                                      |                                                |
+| Zwischenablage             | wl-clipboard, cliphist                                                       | Verlauf: Super+V                               |
+| Emoji-Picker               | wtype, unicode-cldr-core, unicode-data                                       | Super+, – deutsche Suche                       |
+| Portale                    | xdg-desktop-portal, -wlr, -gtk                                               | wlr: Screenshot/Screencast, gtk: Rest          |
+| Polkit-Agent               | mate-polkit                                                                  | GTK3, gepflegt; xfce-polkit fehlt in Trixie    |
+| Schlüsselbund              | gnome-keyring, libsecret-tools, seahorse                                     | wird per PAM beim Login entsperrt              |
+| Terminal                   | foot, foot-themes                                                            | Schrift JetBrains Mono 11                      |
+| Dateimanager               | thunar, thunar-archive-plugin, thunar-volman                                 |                                                |
+| Vorschaubilder             | tumbler, ffmpegthumbnailer, webp-pixbuf-loader                               |                                                |
+| Netzlaufwerke (NAS/SMB)    | gvfs, gvfs-backends, gvfs-fuse                                               | in Thunar: =smb://<nas>/=                         |
+| Archive                    | file-roller, zip, unzip, 7zip, unar                                          |                                                |
+| Drucken                    | cups, system-config-printer, printer-driver-escpr, avahi-daemon              | Epson ET-1810 im Netzwerk                      |
+| Bluetooth                  | bluez, blueman                                                               | Tray-Applet                                    |
+| Netzwerk                   | network-manager, network-manager-gnome                                       | =nm-applet --indicator=                          |
+| Sound                      | pipewire, pipewire-pulse, wireplumber, pavucontrol, playerctl                |                                                |
+| Helligkeit                 | brightnessctl                                                                | (swayosd steuert selbst)                       |
+| Energie                    | power-profiles-daemon, upower                                                | Waybar-Modul: Klick wechselt das Profil        |
+| Nachtlicht                 | wlsunset                                                                     | standardmäßig aus, Super+T                     |
+| Laufwerke                  | udiskie, gnome-disk-utility                                                  | Automount mit Tray                             |
+| Screenshots                | grim, slurp, swappy                                                          |                                                |
+| Bildbearbeitung (Skripte)  | imagemagick                                                                  | weichgezeichnetes Bild für den Sperrbildschirm |
+| Bildbetrachter             | loupe                                                                        |                                                |
+| PDF                        | evince                                                                       |                                                |
+| E-Books (EPUB)             | foliate                                                                      |                                                |
+| Video / Audio              | mpv                                                                          | Standard für xdg-open                          |
+| Dateisuche                 | fd-find, fzf, bat                                                            | Super+Shift+F, bat = farbige Vorschau          |
+| Rechner                    | gnome-calculator                                                             |                                                |
+| Systemmonitor              | btop, gnome-system-monitor, ncdu                                             | ncdu: Plattenbelegung nach Ordnern             |
+| Editor                     | emacs-pgtk                                                                   | native Wayland-Version                         |
+| GTK-Themes, Symbole        | gnome-themes-extra, adwaita-icon-theme, kf6-breeze-icon-theme                | Adwaita / Adwaita-dark                         |
+| Qt-Themes                  | adwaita-qt, adwaita-qt6, qt5ct, qt6ct, qtwayland5, qt6-wayland               | nur in der Sway-Sitzung aktiv                  |
+| Schriften                  | fonts-noto, fonts-noto-color-emoji, fonts-font-awesome, fonts-jetbrains-mono | Font Awesome ist Version 4.7                   |
+| Werkzeuge                  | jq, dconf-cli, gsettings-desktop-schemas, shellcheck                         | für Skripte und Prüfung                        |
+
+* Installation auf einem frischen Rechner
+
+** Im Debian-Installer
+
+Empfohlen: im Bootmenü *Advanced options → Expert install*. Ausführlich mit allen
+Fragen in der org-roam-Notiz „Debian - Einrichtung“ (Abschnitt Sway-Desktop).
+
+- *Paketquellen (nur Expert-Modus):* =contrib=, =non-free=, =non-free-firmware=
+  aktivieren und bei „Zu nutzende Dienste“ zusätzlich *zurückportierte
+  Software* anhaken – dann ist trixie-backports schon eingetragen.
+- *Root-Passwort leer lassen*: Dann bekommt der eigene Benutzer =sudo=.
+- *Softwareauswahl*: „Debian Desktop-Umgebung“ und *alle* Desktops (GNOME,
+  KDE, Xfce …) abwählen. Nur „Standard-Systemwerkzeuge“ (und bei Bedarf
+  „SSH-Server“) anwählen. Ergebnis: ein System ohne grafische Oberfläche.
+- Firmware (Grafik, WLAN, Sound) installiert der Installer selbst, weil
+  Debian 13 =non-free-firmware= mitbringt.
+- Bei Installation per WLAN: Nach dem ersten Start mit NetworkManager den
+  WLAN-Abschnitt aus =/etc/network/interfaces= entfernen, sonst verwaltet
+  NetworkManager die Karte nicht. Per Kabel ist nichts zu tun.
+
+** Danach (Textkonsole)
+
+1. Prüfen, ob trixie-backports eingetragen ist (=apt policy | grep backports=,
+   Priorität 100). Falls nicht, nachtragen
+   (=deb http://deb.debian.org/debian/ trixie-backports main contrib non-free non-free-firmware=).
+   Dann =sudo apt update && sudo apt install git=.
+2. Repo holen (=<repo-url>=: eigenes Git-Remote, bei mir die NAS per SSH):
+   #+begin_src sh
+   git clone <repo-url> ~/git/sway
+   cd ~/git/sway
+   #+end_src
+3. Pakete installieren (Probelauf mit =-s=):
+   #+begin_src sh
+   ./install-packages.sh -s
+   ./install-packages.sh
+   #+end_src
+4. Configs verlinken, Anmeldebildschirm einrichten und einschalten:
+   #+begin_src sh
+   ./install.sh -n          # Probelauf
+   ./install.sh --greetd    # sudo: Sitzungseintrag, greetd + nwg-hello, aktivieren
+   #+end_src
+5. Neu starten, im Anmeldebildschirm die Sitzung *Sway* wählen.
+6. Beim ersten Start prüfen, wie Sway den externen Monitor nennt
+   (siehe [[*Monitorprofile][Monitorprofile]]).
+
+*Login-Manager:* greetd und nwg-hello stehen in der Paketliste, =install.sh
+--greetd= richtet sie ein und schaltet sie ein (siehe [[*Anmeldebildschirm (greetd + nwg-hello)][Anmeldebildschirm]]).
+
+** Was =apt-install.txt= abdeckt – und was nicht
+
+Geprüft am 21.11.2026 per Simulation auf leerem System
+(=apt-get -s -o Dir::State::status=<leer> install …=):
+
+| Bereich                       | enthalten                                                            |
+|-------------------------------+----------------------------------------------------------------------|
+| NAS-Freigaben in Thunar (SMB) | gvfs-backends, libsmbclient, gnome-keyring für Passwörter            |
+| Drucken (ET-1810)             | cups, cups-browsed, cups-filters, ipp-usb, escpr, avahi, libnss-mdns |
+| Sound inkl. Bluetooth-Audio   | pipewire-audio (pulse, alsa, libspa-0.2-bluetooth), wireplumber      |
+| Laufwerke                     | udisks2, ntfs-3g, exfatprogs, dosfstools                             |
+| System                        | git, fwupd, sudo kommt vom Installer                                 |
+| Eigene Programme              | keepassxc-full, thunderbird, flatpak                                 |
+
+*Nicht* enthalten (fremde Quellen, von Hand einrichten):
+
+- Firefox: auf dem Laptop aus dem Mozilla-Repo (=packages.mozilla.org=).
+  Alternative aus Debian: =firefox-esr=.
+- Element, Signal, VS Code, Claude: jeweils eigenes apt-Repo des Herstellers.
+- Flatpaks (Synology Drive, Spotify, Bambu Studio): erst Flathub einrichten
+  (=flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo=),
+  dann installieren.
+- Netzwerk-Umgebung in Thunar durchsuchen (Windows-/NAS-Erkennung): bei Bedarf
+  =wsdd=. Direkt =smb://<nas>/= geht auch ohne.
+
+=install.sh= ist idempotent: Richtige Symlinks bleiben, alles andere wird nach
+=<name>.bak-<datum-zeit>= verschoben und dann verlinkt.
+
+Außerdem sperrt =install.sh= für den eigenen Benutzer (=systemctl --user mask=)
+die User-Units =waybar=, =mako= und =foot-server=. Debian aktiviert sie global
+für =graphical-session.target=. Ohne die Sperre laufen sie in *jeder*
+grafischen Sitzung, also auch in Plasma (Waybar ohne Arbeitsbereiche, mako
+statt Plasma-Benachrichtigungen), und in Sway doppelt.
+
+** Sitzungseintrag „Sway“
+
+=install.sh --system= legt =/usr/local/share/wayland-sessions/sway.desktop= an.
+Der startet =config/sway/scripts/session= mit den Umgebungsvariablen dieses
+Setups. Der gleichnamige Debian-Eintrag wird per =dpkg-divert= beiseitegelegt,
+damit der Anmeldebildschirm nur *einen* Eintrag „Sway“ zeigt. Rückgängig machen:
+
+#+begin_src sh
+sudo rm /usr/local/share/wayland-sessions/sway.desktop
+sudo dpkg-divert --rename --remove /usr/share/wayland-sessions/sway.desktop
+#+end_src
+
+Jeder Start schreibt ein Protokoll nach
+=~/.local/state/sway-desktop/session.log= (der vorige Start: =session.log.1=).
+
+** Schlüsselbund und Electron-Apps
+
+Electron- und Chromium-Apps (Claude, Element, Signal, VS Code) wählen den
+Passwortspeicher anhand von =XDG_CURRENT_DESKTOP=. Bei „sway“ nehmen sie die
+unverschlüsselte Variante „basic“. Claude meldet dann „kein
+System-Schlüsselbund“. Deshalb setzt =scripts/session=
+=XDG_CURRENT_DESKTOP=sway:GNOME=. Sway und =xdg-desktop-portal= verwenden den
+ersten Eintrag. Für dbus-aktivierte Dienste setzt die Sway-Config wieder nur
+=sway=. Nebenwirkung: Starter mit =NotShowIn=GNOME= (derzeit nur LibreOffice
+Math und nm-applet) blendet fuzzel aus.
+
+Electron-Apps laufen wie in der Debian-Sitzung über XWayland.
+
+* openSUSE Tumbleweed (parallel zu Debian)
+
+Dasselbe Repo richtet die Umgebung auch auf openSUSE Tumbleweed ein. Die
+Skripte erkennen die Distribution an =/etc/os-release= (=SD_DISTRO= in
+=config/sway/scripts/lib.sh=); die ganze Sway-, Waybar-, foot- und
+fuzzel-Konfiguration, Theme-System, Menüs und Standardprogramme sind
+gemeinsam. *Stand:* vorbereitet am 22.11.2026, Paketnamen gegen die
+Tumbleweed-Repos (oss, non-oss) geprüft – auf einem echten Tumbleweed aber
+noch *nicht getestet*.
+
+** Was sich unterscheidet
+
+| Bereich              | Debian                                 | Tumbleweed                                                 |
+|----------------------+----------------------------------------+------------------------------------------------------------|
+| Paketliste           | =packages/apt-install.txt=             | =packages/opensuse/zypper-install.txt= (+ =flatpak-install.txt=) |
+| Rechnerliste         | =hosts/<rechner>/apt-install.txt=      | =hosts/<rechner>/zypper-install.txt=, =flatpak-install.txt= |
+| Updates (Waybar)     | =apt upgrade=, Listen per APT::Periodic | =zypper dup=, Listen per =zypper-refresh.timer=            |
+| OSD Lautstärke/Licht | swayosd                                | =scripts/osd= (wpctl/brightnessctl + mako-Balken)          |
+| Anmeldebildschirm    | greetd + nwg-hello (=_greetd=)         | greetd + ReGreet (=greeter=), =system/regreet/=            |
+| Schlüsselbund-PAM    | Debians =/etc/pam.d/greetd= reicht     | =system/greetd/pam-opensuse= → =/etc/pam.d/greetd=          |
+| Sitzungseintrag      | =/usr/local/…/sway.desktop= + dpkg-divert | =/usr/share/wayland-sessions/sway-desktop-repo.desktop= („Sway (sway-desktop)“) |
+| Waybar-Symbole       | Font Awesome 4.7                       | Symbols Nerd Font (FA 4.7 an denselben Codepunkten)        |
+| Emacs                | =emacs-pgtk=                           | =emacs-x11= (enthält =emacs-wayland=; =/usr/bin/emacs= wählt es unter Wayland) |
+| Signal, Element      | eigene apt-Repos                       | Flatpak (Build-Service-Signal ist veraltet)                |
+| Discord (Gaming-PC)       | .deb von discord.com                   | Flatpak                                                    |
+| Gaming-PC: Grafik    | Kernel/Mesa aus trixie-backports, i386 | Tumbleweed ist aktuell; =-32bit=-Pakete, Steam aus non-oss |
+| Plasma entfernen     | =remove-plasma.sh=                     | entfällt: ohne Desktop installieren                        |
+
+Nicht in Tumbleweed und deshalb ersetzt: *swayosd* (→ =scripts/osd=),
+*nwg-hello* (→ ReGreet), *Font Awesome 4.7* (→ Symbols Nerd Font). Die
+deutschen Emoji-Namen (=cldr-emoji-annotation=) sind dort auf dem Stand von
+2019 – neuere Emojis erscheinen dann ohne deutschen Namen.
+
+** Installation
+
+1. Tumbleweed installieren, bei der Systemrolle *ohne Desktop*
+   („Server“ bzw. minimale Installation) und mit btrfs + Snapshots
+   (Standard).
+2. Textkonsole:
+   #+begin_src sh
+   sudo zypper install git
+   git clone <repo-url> ~/git/sway
+   cd ~/git/sway
+   ./install-packages.sh -s     # Probelauf (zypper --dry-run)
+   ./install-packages.sh        # zypper install + Flathub + Flatpaks
+   ./install.sh -n
+   ./install.sh --greetd        # Sitzung, greetd + ReGreet, PAM, zypper-Timer
+   #+end_src
+3. Neu starten, in ReGreet die Sitzung *Sway (sway-desktop)* wählen.
+
+** Noch zu prüfen beim ersten echten Test
+
+- *SELinux:* Neue Tumbleweed-Installationen nutzen SELinux statt AppArmor.
+  Ob greetd/ReGreet im Sway-Greeter ohne Anpassung laufen, ist ungetestet.
+  Zur Fehlersuche: =sudo ausearch -m avc -ts recent=.
+- *ReGreet-Aussehen:* =templates/regreet.css.in= ist allgemein gehalten
+  (GTK4-CSS); Feinschliff erst am echten Bildschirm.
+- *Waybar-Symbole:* Symbols Nerd Font sollte alle Zeichen liefern – kurz
+  alle Module ansehen.
+- *Neuere Versionen:* Tumbleweed hat z. B. Sway 1.12, Waybar 0.16, foot
+  1.28, fuzzel 1.14 (Debian: 1.10, 0.12, 1.21, 1.12). Warnungen beim Start
+  (=foot --check-config=, =sway -C=) zeigen veraltete Optionen.
+- *Multimedia-Codecs:* Für H.264/HEVC in mpv/Firefox ggf. Packman
+  einbinden (=sudo zypper install opi=, dann =opi codecs=) – bewusst nicht
+  automatisiert.
+- *Updates:* immer =zypper dup= (macht =updates-run=). Bei Problemen im
+  Bootmenü einen Snapshot von vor dem Update starten und
+  =sudo snapper rollback=.
+
+* Tastenkürzel
+
+Mod-Taste ist *Super*. Richtungen: =h j k l= oder Pfeiltasten.
+
+| Kürzel                                         | Aktion                                                         |
+|------------------------------------------------+----------------------------------------------------------------|
+| Super+?                                        | diese Übersicht im Fenster (=config/sway/hotkeys.md=)          |
+| Super+Enter                                    | Terminal (foot)                                                |
+| Super+D                                        | Programmstarter (fuzzel)                                       |
+| Super+E                                        | Dateimanager (Thunar)                                          |
+| Super+Shift+Enter                              | Emacs                                                          |
+| Super+V                                        | Zwischenablage-Verlauf (oben: Eintrag löschen, Verlauf leeren) |
+| Super+Shift+V                                  | Eintrag aus dem Verlauf löschen                                |
+| Super+,                                        | Emoji-Picker (fügt ins Fenster ein + Zwischenablage)           |
+| Super+Shift+S                                  | SSH-Menü (Hosts aus ~/.ssh/config, öffnet foot)                |
+| Super+Shift+F                                  | Dateisuche im Home (öffnet Datei oder Ordner)                  |
+| Super+Shift+W                                  | Fenster-Menü (alle offenen Fenster, fokussieren)               |
+| Super+P                                        | Monitorprofil wählen, wdisplays, Anordnung speichern           |
+| Super+T                                        | Menü Hell / Dunkel / Nachtlicht                                |
+| Super+Shift+T                                  | Hell/Dunkel direkt umschalten                                  |
+| Super+Shift+E                                  | Power-Menü                                                     |
+| Super+Escape                                   | Bildschirm sperren                                             |
+| Super+N                                        | Benachrichtigung schließen                                     |
+| Super+Shift+N                                  | alle Benachrichtigungen schließen                              |
+| Super+Strg+N                                   | letzte Benachrichtigung wieder zeigen                          |
+| Super+Shift+Q                                  | Fenster schließen                                              |
+| Super+Shift+C                                  | Sway-Config neu laden                                          |
+| Super+h/j/k/l, Super+Pfeile                    | Fokus bewegen                                                  |
+| Super+Shift+h/j/k/l, +Pfeile                   | Fenster verschieben                                            |
+| Super+Strg+Shift+Links/Rechts                  | Arbeitsbereich auf anderen Monitor                             |
+| Super+1 … Super+0                              | Arbeitsbereich 1–10 (nochmal drücken: zurück zum vorigen)      |
+| Super+I                                        | Firefox: hinspringen oder starten (Arbeitsbereich 1:web)       |
+| Super+O                                        | Emacs: hinspringen oder starten (Arbeitsbereich 2:emacs)       |
+| Super+C                                        | Chat (Element, Discord, Signal; Arbeitsbereich 9:chat)         |
+| Super+Shift+1 … 0                              | Fenster auf Arbeitsbereich 1–10                                |
+| Super+Tab                                      | zurück zum vorigen Arbeitsbereich                              |
+| Super+Shift+M, dann a–z (⌫ löscht)             | Fenster mit Buchstaben markieren (=config.d/45-marks.conf=)    |
+| Super+M, dann a–z                              | zum markierten Fenster springen                                |
+| Super+B                                        | nächstes Fenster horizontal teilen                             |
+| Super+Shift+B                                  | nächstes Fenster vertikal teilen                               |
+| Super+S / Super+W                              | Layout gestapelt / Tabs                                        |
+| Super+X                                        | Layout: Teilung umschalten                                     |
+| Super+F                                        | Vollbild                                                       |
+| Super+Shift+Leertaste                          | Floating an/aus                                                |
+| Super+Leertaste                                | Fokus zwischen Floating und gekachelt                          |
+| Super+A                                        | Fokus auf Elterncontainer                                      |
+| Super+Shift+Minus                              | Fenster ins Scratchpad                                         |
+| Super+Minus                                    | Scratchpad zeigen                                              |
+| Super+^                                        | Dropdown-Terminal (Scratchpad: zeigen/verstecken/starten)      |
+| Super+Strg+P                                   | KeePassXC (Scratchpad)                                         |
+| Super+Strg+A                                   | Lautstärkeregler pavucontrol (Scratchpad)                      |
+| Super+Strg+O                                   | Org-Capture im eigenen Emacs-Frame (Scratchpad)                |
+| Super+R                                        | Modus „Größe“ (Richtungen, Enter/Esc beendet)                  |
+| Super + linke/rechte Maustaste                 | Fenster ziehen / Größe ändern                                  |
+| Druck                                          | Screenshot Bereich                                             |
+| Shift+Druck                                    | Screenshot ganzer Bildschirm (aktueller Monitor)               |
+| Super+Druck                                    | Screenshot aktives Fenster                                     |
+| Strg+Druck, Strg+Shift+Druck, Super+Strg+Druck | dasselbe, danach in swappy bearbeiten                          |
+| Lautstärke-, Mikro-, Helligkeitstasten         | mit OSD (swayosd), auch im Sperrbildschirm                     |
+| Medientasten                                   | playerctl (Play/Pause, Weiter, Zurück)                         |
+
+Screenshots landen in =~/Bilder/Bildschirmfotos/= und in der Zwischenablage.
+
+* Feste Arbeitsbereiche
+
+=config.d/35-workspaces.conf= vergibt drei Arbeitsbereiche fest:
+
+| Arbeitsbereich | Programme (app_id)                       | Tasten                |
+|----------------+------------------------------------------+-----------------------|
+| 1:web          | Firefox (=firefox=)                      | Super+1, Super+I      |
+| 2:emacs        | Emacs (=emacs=, pgtk) – nur mit Emacs-Modul | Super+2, Super+O      |
+| 9:chat         | Element, Discord, Signal                 | Super+9, Super+C      |
+
+- Die Nummer vorn hält die Sortierung; Tasten und Regeln benutzen
+  =workspace number …=, treffen also auch einen schon vorhandenen
+  Arbeitsbereich „2“.
+- *assign greift für jedes neue Fenster* des Programms: ein zweites
+  Firefox-Fenster oder ein neuer Emacs-Frame landet immer dort, der Fokus
+  springt nicht mit. Ausnahme: der org-capture-Frame (Scratchpad).
+- Super+I/O/C (=scripts/run-or-raise=) springen zum vorhandenen
+  gekachelten Fenster oder starten das Programm (Emacs über =emacs-open=,
+  Chat startet Element).
+- =workspace_auto_back_and_forth=: Super+Ziffer auf dem aktuellen
+  Arbeitsbereich springt zum vorigen zurück.
+- Firefox und Emacs starten beim Login (=90-autostart.conf= bzw.
+  =modules/emacs.conf=) und landen so gleich auf 1:web und 2:emacs.
+- Ohne Emacs-Modul heißt Arbeitsbereich 2 einfach „2“, Super+O ist frei.
+  Die Namen stehen als =$ws1=, =$ws2=, =$ws9= in =00-variables.conf= und
+  lassen sich in =local.conf= ändern.
+- Keine feste Monitorbindung – Sway legt die Arbeitsbereiche dort an, wo
+  gerade der Fokus ist.
+
+* Scratchpad-Werkzeuge
+
+=config.d/55-scratchpad.conf= legt vier Werkzeuge ins Scratchpad – feste
+Größe in px, mittig, floating. Jede Taste zeigt das Fenster, versteckt es
+(wenn es hier schon sichtbar ist) oder startet das Programm
+(=scripts/scratch-toggle=).
+
+| Taste        | Werkzeug                                    | Größe    |
+|--------------+---------------------------------------------+----------|
+| Super+^      | Dropdown-Terminal (foot, app_id =dropdown=) | 1400×650 |
+| Super+Strg+P | KeePassXC (nur Hauptfenster)                | 1000×700 |
+| Super+Strg+A | pavucontrol (auch Klick in Waybar)          | 800×550  |
+| Super+Strg+O | Org-Capture-Frame (Emacs-Modul)             | 1000×600 |
+
+- *KeePassXC:* Ist es ins Tray minimiert, holt Super+Strg+P das Fenster
+  zurück. Super+Shift+Q schickt es wieder ins Tray (=MinimizeOnClose=).
+  Dialoge (Auto-Type, Browser-Zugriff) bleiben normale Floating-Fenster.
+- *Org-Capture* (=scripts/org-capture-frame=): öffnet im *laufenden* Emacs
+  einen Frame namens =org-capture= mit dem Vorlagenmenü. Nach =C-c C-c=,
+  =C-c C-k= oder =q= im Menü schließt er sich selbst – der Hook dafür wird
+  beim Aufruf mitgegeben, =emacs_config.org= bleibt unverändert. Läuft
+  Emacs nicht, kommt nur eine Benachrichtigung (kein Daemon).
+- Super+Minus schaltet wie bisher durch alle Scratchpad-Fenster.
+
+* Autostart
+
+Sway startet beim Login (=config.d/90-autostart.conf=): Waybar (über kanshi),
+mako, swayosd, kanshi, swayidle, Polkit-Agent, Schlüsselbund, nm-applet,
+blueman, udiskie, cliphist und die eigenen Programme aus
+=scripts/autostart-apps=.
+
+** Eigene Programme (minimiert ins Tray)
+
+| Programm       | Befehl                                                   | minimiert durch                                    |
+|----------------+----------------------------------------------------------+----------------------------------------------------|
+| KeePassXC      | =keepassxc=                                              | KeePassXC-Einstellungen: minimiert starten, Tray   |
+| Element        | =/opt/Element/element-desktop --hidden=                  | Option =--hidden=                                  |
+| Synology Drive | =flatpak run … com.synology.SynologyDrive start=         | startet immer nur mit Tray-Symbol                  |
+| Steam (Gaming-PC)   | =steam -silent=                                          | Option =-silent=                                   |
+| Discord (Gaming-PC) | =discord --start-minimized=                              | Option =--start-minimized=                         |
+
+- Sway wertet =~/.config/autostart/= *nicht* aus. Die Einträge dort gelten
+  nur für Plasma und bleiben unverändert.
+- =autostart-apps= wartet bis zu 20 s, bis Waybars Tray bereit ist. Ohne Tray
+  würden die Programme kein Symbol anzeigen bzw. ein Fenster öffnen.
+- Läuft ein Programm schon (Prozessname), wird es nicht doppelt gestartet.
+- Protokoll: =~/.local/state/sway-desktop/autostart-apps.log=.
+- Akku-Warnung: =scripts/battery-watch= meldet sich per Benachrichtigung bei
+  15 % und (dringend, bleibt stehen) bei 5 %, je einmal pro Entladung. Ohne
+  Akku (Desktop) beendet es sich sofort. Schwellen oben im Skript.
+- Weiteres Programm: eine =start=-Zeile in =scripts/autostart-apps= ergänzen,
+  z. B. =start signal-desktop signal-desktop --start-in-tray=.
+- Nur auf einem Rechner: dieselbe =start=-Zeile in
+  =hosts/<hostname>/autostart-apps= (wird am Ende eingebunden; Beispiel:
+  beim Gaming-PC Steam und Discord).
+- KeePassXC öffnet sein Fenster, wenn in den Einstellungen
+  „Minimiert starten“ oder „Symbol im Tray“ ausgeschaltet wird
+  (=~/.config/keepassxc/keepassxc.ini=: =MinimizeOnStartup=, =ShowTrayIcon=).
+
+* Zwischenablage
+
+cliphist merkt sich alles, was kopiert wird (Text und Bilder), auch über
+einen Neustart hinweg (=~/.cache/cliphist/db=).
+
+- *Super+V*: Verlauf in fuzzel. Auswahl → liegt wieder in der Zwischenablage,
+  dann mit Strg+V einfügen. Ganz oben stehen zusätzlich:
+  - „✕ Eintrag löschen …“: einen Eintrag wählen, der dann entfernt wird.
+  - „✕ Verlauf leeren …“: alles löschen (mit Rückfrage), leert auch die
+    aktuelle Zwischenablage.
+- *Super+Shift+V*: direkt einen Eintrag zum Löschen wählen.
+- Im Terminal: =~/.config/sway/scripts/menu-clipboard --delete= bzw. =--clear=.
+
+Passwörter werden *nicht* gespeichert: KeePassXC (und andere
+Passwortmanager) kennzeichnen kopierte Passwörter mit
+=x-kde-passwordManagerHint=. =scripts/clip-store= (statt direkt
+=cliphist store=) überspringt solche Einträge; zusätzlich setzt =wl-paste= dafür
+=CLIPBOARD_STATE=sensitive=, was cliphist selbst schon ignoriert. Prüfen: in
+KeePassXC ein Passwort kopieren, dann Super+V – es darf nicht in der Liste
+stehen. Passwörter, die *vor* dieser Änderung (21.11.2026) kopiert wurden, können
+noch im Verlauf liegen: mit Super+Shift+V gezielt löschen oder
+„✕ Verlauf leeren …“.
+
+* Emoji-Picker
+
+Nachfolger von rofimoji aus der XFCE-Zeit (=~/git/dotfiles/rofi=), jetzt mit
+fuzzel und ganz ohne pipx oder Download: =config/sway/scripts/menu-emoji=.
+
+- *Super+,* öffnet die Liste. Suchen geht auf Deutsch über Namen und
+  Stichwörter („daumen“, „herz“, „lachen“, „lol“ …).
+- Die Auswahl landet in der Zwischenablage und wird ins vorher aktive Fenster
+  eingefügt:
+  - Emacs und foot: direkt getippt (=wtype=).
+  - Alle anderen, besonders Electron/Chromium (Element, Claude, Signal,
+    VS Code, Browser): per Strg+V aus der Zwischenablage. Direkt getippte
+    Emojis erscheinen dort nur als Kästchen (▯) oder gar nicht, weil Chromium
+    die von =wtype= nachgeladene Tastenbelegung nicht auswertet. Getestet am
+    21.11.2026 mit VS Code: Strg+V liefert das Emoji, Tippen ein Kästchen.
+  - Welche Programme getippt bekommen und bei welchen Einfügen
+    Strg+Umschalt+V ist (Terminals), steht oben im Skript (=TYPE_APPS=,
+    =SHIFT_PASTE_APPS=).
+  - Klappt beides nicht, kommt eine Meldung. Dann selbst mit Strg+V einfügen.
+- Die 10 zuletzt benutzten Emojis stehen oben
+  (=~/.local/state/sway-desktop/emoji-recent=).
+- Hautfarben: nur die neutrale Variante (wie früher =skin-tone = neutral=).
+
+Datenquellen (Debian-Pakete):
+
+| Paket             | Datei                                              | wofür                          |
+|-------------------+----------------------------------------------------+--------------------------------|
+| =unicode-cldr-core= | =/usr/share/unicode/cldr/common/annotations*/de.xml= | deutsche Namen und Stichwörter |
+| =unicode-data=      | =/usr/share/unicode/emoji/emoji-test.txt=            | Reihenfolge, gültige Emojis    |
+
+Daraus entsteht einmalig =~/.cache/sway-desktop/emoji-de.txt= (rund 1900
+Emojis). Nach einem Update der Pakete wird die Liste automatisch neu erzeugt,
+von Hand mit:
+
+#+begin_src sh
+~/.config/sway/scripts/menu-emoji --rebuild
+~/.config/sway/scripts/menu-emoji --copy     # nur kopieren, nicht tippen
+#+end_src
+
+* SSH-, Fenster-Menü und Dateisuche
+
+Nachbau der Rofi-Menüs aus =~/git/dotfiles/rofi= mit fuzzel.
+
+** SSH (Super+Shift+S)
+
+=config/sway/scripts/menu-ssh= zeigt alle Host-Aliase aus =~/.ssh/config=
+(ohne Platzhalter wie =*=) mit ihrem HostName. Aliase auf =-yk= sind als
+„· YubiKey“ markiert. Auswahl öffnet =foot= mit dem Titel =ssh:<host>= und
+startet =ssh <host>=. Das Terminal steht im Konfigurationsblock des Skripts
+(=TERMINAL_CMD=).
+
+SSH-Agent: Die Schlüssel liegen im gcr-Agenten des GNOME-Schlüsselbunds
+(=$XDG_RUNTIME_DIR/gcr/ssh=). =scripts/session= setzt =SSH_AUTH_SOCK= darauf
+für die ganze Sway-Sitzung (Terminals, git). Vorher war die Variable in Sway
+leer und ssh/git fanden keinen Agenten.
+
+** Fenster (Super+Shift+W)
+
+=config/sway/scripts/menu-windows= listet alle offenen Fenster aller
+Arbeitsbereiche und Monitore, auch im Scratchpad, als
+=[Arbeitsbereich]  Programm — Titel= mit Programmsymbol. Enter fokussiert
+das Fenster (Sway wechselt dazu Arbeitsbereich und Monitor). Das gerade
+aktive Fenster steht ganz unten.
+
+** Dateisuche (Super+Shift+F)
+
+=config/sway/scripts/menu-files= öffnet ein schwebendes foot-Fenster
+(=app_id=menu-files=, Regel in =50-rules.conf=) mit *fzf*. =fdfind= (Paket
+=fd-find=) liefert alle Dateien und Ordner im Home, fzf filtert sie
+unscharf beim Tippen – ohne vorherige Suchbegriff-Eingabe und ohne
+Trefferobergrenze. Versteckte Dateien und =.gitignore= werden zunächst
+übersprungen. Rechts steht eine Vorschau (Ordnerinhalt, Textanfang, sonst
+Dateityp und Größe).
+
+| Taste          | Aktion                                                    |
+|----------------+-----------------------------------------------------------|
+| tippen         | unscharf filtern (='genau=, =^anfang=, =ende$=, =!nicht=)         |
+| Enter          | Datei/Ordner mit der Standard-Anwendung öffnen (xdg-open) |
+| Alt+1 / Strg+O | Ordner der Datei öffnen (Thunar)                          |
+| Strg+Y         | Pfad in die Zwischenablage kopieren                       |
+| Alt+H          | auch versteckte und ignorierte Dateien zeigen             |
+| Alt+P          | Vorschau ein/aus                                          |
+
+Suchordner, Öffnen-Befehl und Terminal stehen im Konfigurationsblock des
+Skripts. Die frühere fuzzel-Variante (erst Suchbegriff, dann Trefferliste)
+liegt in der Git-Historie (Commit =82ab25f=).
+
+* Standardprogramme (xdg-open)
+
+Welches Programm eine Datei öffnet (Thunar, Dateisuche, Links), steht in
+=config/mime-defaults.list= – je Zeile =programm.desktop: mime-typ …=.
+=config/sway/scripts/mime-defaults= setzt das per =xdg-mime default= in
+=~/.config/mimeapps.list=; =install.sh= ruft es auf. Die Datei wird *nicht*
+verlinkt, weil Programme wie Firefox sie selbst umschreiben.
+
+| Dateien                              | Programm                              |
+|--------------------------------------+---------------------------------------|
+| Ordner                               | Thunar                                |
+| PDF, PostScript, DjVu, Comics        | Evince                                |
+| EPUB, Mobi                           | Foliate                               |
+| Bilder (auch SVG, WebP, HEIC, AVIF)  | Loupe                                 |
+| Video und Audio                      | mpv                                   |
+| Text, Markdown, Org, Code, JSON/YAML | laufendes Emacs (=emacs-open=)          |
+| Office, CSV                          | LibreOffice                           |
+| Archive                              | File Roller                           |
+| Web-Links, HTML                      | Firefox                               |
+| =mailto:=                              | laufendes Emacs (=emacs-open --mailto=) |
+
+#+begin_src sh
+~/.config/sway/scripts/mime-defaults           # setzen
+~/.config/sway/scripts/mime-defaults --check   # Abweichungen zeigen
+xdg-mime query filetype <datei>                # Typ einer Datei
+#+end_src
+
+Fehlt ein Programm (Paket nicht installiert), wird es übersprungen; nach
+der Installation das Skript einfach erneut aufrufen.
+
+*Emacs* (nur mit Emacs-Modul – sonst legt =install.sh= die beiden
+Programmeinträge nicht an, und Text-Dateien bekommen das System-Standardprogramm):
+=config/sway/scripts/emacs-open= öffnet Dateien im *laufenden*
+Emacs (per =emacsclient= über das =(server-start)= aus
+=~/git/emacs_config=) und holt das Fenster nach vorn. Läuft kein Emacs,
+startet ein normales Emacs mit der Datei – nie ein Emacs-Daemon.
+=emacsclient.desktop= aus Debian würde dagegen mit =-a ""= einen Daemon
+starten. =mailto:=-Links öffnet =emacs-open --mailto= als neue Mail
+(=browse-url-mail= statt =message-mailto=, das Umlaute aus dem Link falsch
+dekodiert). Das Schreibfenster ist mu4e, weil =~/git/emacs_config=
+=mail-user-agent= auf =mu4e-user-agent= setzt. Die Programmeinträge =emacs-open.desktop= und
+=emacs-mailto.desktop= in =~/.local/share/applications/= erzeugt
+=install.sh= aus =session/emacs-*.desktop.in=.
+
+* Leisten (Waybar)
+
+- *Oben:* Arbeitsbereiche (feste mit Symbol: 1 Globus, 2 Stift, 9 Sprechblasen), Sway-Modus · Marke des Fensters (nur wenn gesetzt, Tooltip: alle Marken) + Fenstertitel · Uhr mit Datum
+  (Tooltip: Kalender mit KW), Tray.
+- *Unten links:* CPU, RAM, CPU-Temperatur, freier Speicher auf =/=.
+- *Unten rechts:* ungelesene Mails und Updates (beide nur sichtbar, wenn es welche gibt), Netzwerk, Bluetooth, Lautstärke, Helligkeit, Akku,
+  Energieprofil, Wach-halten (Auge), Buttons *Hell/Dunkel*, *Monitor*, *Power*.
+
+Klicks:
+
+| Modul                | Linksklick                                           | Sonstiges                                             |
+|----------------------+------------------------------------------------------+-------------------------------------------------------|
+| CPU, RAM, Temperatur | btop im Terminal                                     |                                                       |
+| Speicher             | ncdu im Terminal, farbig, ab =~= (nur diese Partition) | Belegung nach Ordnern, =q= beendet                      |
+| Mail (✉ Zahl)        | ungelesene Mails in mu4e (Emacs)                     | Rechtsklick: jetzt abgleichen, Tooltip: neueste Mails |
+| Updates (⟳ Zahl)    | Terminal: apt update, full-upgrade, flatpak update   | Rechtsklick: neu prüfen                               |
+| Netzwerk             | nm-connection-editor                                 |                                                       |
+| Bluetooth            | blueman-manager                                      |                                                       |
+| Lautstärke           | pavucontrol (Scratchpad, nochmal: verstecken)        | Rechtsklick: stumm, Mausrad: lauter/leiser            |
+| Helligkeit           | –                                                    | Mausrad: heller/dunkler                               |
+| Energieprofil        | Profil weiterschalten                                |                                                       |
+| Auge (wach halten)   | Sperre aussetzen an/aus                              | an = offenes Auge in Gelb                             |
+| Hell/Dunkel          | umschalten                                           | Rechtsklick: Menü inkl. Nachtlicht                    |
+| Monitor              | Profilmenü                                           |                                                       |
+| Power                | Power-Menü                                           |                                                       |
+
+Beide Leisten erscheinen auf jedem aktiven Monitor. Die Tray steht nur auf
+dem primären Monitor (erster externer, sonst Laptop), weil Waybar mit
+mehreren Trays Probleme macht. Dafür baut =scripts/waybar-launch= nach jedem
+kanshi-Profilwechsel die Config neu (=~/.local/state/sway-desktop/waybar/=)
+und startet Waybar neu.
+
+* Ungelesene Mails
+
+Das Waybar-Modul unten rechts zeigt „✉ <Anzahl>“, solange im Posteingang
+ungelesene Mails liegen. Ohne ungelesene Mails ist es ausgeblendet.
+Eingerichtet wird die Mail selbst (mbsync, mu4e) in
+=~/git/emacs_config= (=EMAIL.org=, =email-setup.sh=). Fehlt das Maildir, bleibt
+das Modul einfach unsichtbar.
+
+- Zählen: =scripts/mail-check= zählt direkt im Maildir
+  (=~/Mail/mailbox/INBOX=) alle Mails ohne die Flags „gelesen“ und „gelöscht“.
+  Das braucht weder Emacs noch mu und entspricht dem mu4e-Lesezeichen
+  „Posteingang ungelesen“. Der Tooltip listet die neuesten ungelesenen Mails
+  (über =mu find=).
+- Aktualisiert wird alle 10 Sekunden und sofort nach jedem Mailabgleich
+  (=~/.local/bin/mail-abgleich= schickt Signal 10 an Waybar).
+- Linksklick: =scripts/mail-open= zeigt die ungelesenen Mails in mu4e und
+  holt Emacs nach vorn (startet Emacs, falls es nicht läuft).
+- Rechtsklick: jetzt abgleichen (=systemctl --user start mail-abgleich.service=).
+
+* Updates (apt und Flatpak)
+
+Das Waybar-Modul unten rechts zeigt „⟳ <Anzahl>“, sobald Updates anstehen.
+Ohne Updates ist es ausgeblendet.
+
+- Prüfen: =scripts/updates-check=, alle 30 Minuten und sofort per
+  Rechtsklick (=updates-check --refresh=). Der Tooltip listet die Pakete.
+  - apt: wertet die vorhandenen Paketlisten aus, kein Root nötig. Aktuell hält
+    sie der Systemtimer =apt-daily= (täglich, über =APT::Periodic= aus
+    =unattended-upgrades=, das außerdem Sicherheitsupdates automatisch
+    einspielt).
+  - Flatpak: fragt Flathub höchstens alle 6 Stunden ab (=FLATPAK_MAX_AGE= oben
+    im Skript), dazwischen gilt das zwischengespeicherte Ergebnis
+    (=~/.cache/sway-desktop/flatpak-updates=, Uhrzeit im Tooltip). Rechtsklick
+    und das Ende des Update-Fensters fragen sofort neu ab. Offline bleibt der
+    alte Stand, der nächste Versuch folgt nach 30 Minuten.
+- Einspielen: Linksklick → =scripts/updates-run= öffnet foot und führt
+  =sudo apt update=, =sudo apt upgrade= und =flatpak update= aus (jeweils
+  mit Rückfrage). Danach prüft das Modul sofort neu.
+- =upgrade= statt =full-upgrade=: =upgrade= entfernt nie Pakete. Braucht ein
+  Update das Entfernen oder Ersetzen eines anderen Pakets (selten, eher bei
+  backports oder beim Wechsel der Debian-Version), wird es zurückgehalten.
+  Das Skript listet solche Pakete am Ende auf; dann gezielt
+  =apt -s full-upgrade= (Probelauf) und =sudo apt full-upgrade=.
+- =autoremove= wird nur angezeigt, nicht ausgeführt. Es entfernt
+  automatisch installierte Abhängigkeiten, die nichts mehr braucht – mit den
+  zurückgehaltenen Paketen hat es nichts zu tun. Solange Plasma installiert
+  ist, vorher in die Liste schauen.
+
+* Hell/Dunkel
+
+Umschalten per Super+T (Menü), Super+Shift+T (direkt) oder Waybar-Button.
+Der Modus steht in =~/.local/state/sway-desktop/mode= und wird beim Login
+wiederhergestellt.
+
+| Was                       | Wie                                                 | Wirkung           |
+|---------------------------+-----------------------------------------------------+-------------------|
+| GTK3/4, Firefox, Flatpaks | gsettings =color-scheme= + =gtk-theme= (Portal)         | sofort            |
+| Symbole, Tray-Icons       | gsettings =icon-theme= breeze / breeze-dark           | sofort            |
+| Qt-Apps                   | qt5ct/qt6ct-Stil Adwaita / Adwaita-Dark             | nach App-Neustart |
+| Sway-Rahmen, Hintergrund  | =swaymsg client.* …=                                  | sofort            |
+| Waybar (beide)            | Style neu bauen, =SIGUSR2=                            | sofort            |
+| mako                      | =makoctl reload=                                      | sofort            |
+| swayosd                   | Neustart mit neuem Stylesheet                       | sofort            |
+| fuzzel                    | liest Farben beim Aufruf                            | nächster Aufruf   |
+| foot                      | laufende Fenster per OSC-Escape, neue über foot.ini | sofort            |
+| swaylock                  | erzeugte Config                                     | nächste Sperre    |
+
+foot 1.21 kennt noch keine eingebaute Hell/Dunkel-Umschaltung (kommt erst mit
+neueren Versionen). =theme-switch= schreibt deshalb die Farb-Escape-Sequenzen
+direkt auf die Terminals der laufenden foot-Fenster. Läuft dort gerade ein
+Vollbildprogramm (Emacs im Terminal, btop), kann es nach dem Umschalten
+einmal neu zeichnen müssen.
+
+** Einfluss auf Plasma (geprüft)
+
+- =gsettings= (dconf) teilen sich beide Sitzungen.
+- =color-scheme=: Plasma setzt das beim Login selbst wieder richtig
+  (kded-Modul =gtkconfig=). Getestet am 21.11.2026.
+- =gtk-theme=: setzt Plasma beim Login *nicht* zurück. Darum merkt sich
+  =scripts/session= Plasmas Wert (=Breeze=) beim Start von Sway und schreibt
+  ihn beim Abmelden zurück. Stürzt der Rechner in Sway ab, kann es in Plasma
+  Adwaita sein. Dann hilft:
+  #+begin_src sh
+  gsettings set org.gnome.desktop.interface gtk-theme Breeze
+  #+end_src
+- Qt-Variablen (=QT_QPA_PLATFORMTHEME=qt5ct= …) setzt nur =scripts/session=,
+  nicht =~/.config/environment.d= – Plasma sieht sie nicht. Beim Abmelden
+  werden sie aus der systemd-User-Umgebung wieder entfernt.
+- Portale: nur =sway-portals.conf=, Plasma nutzt weiter =kde-portals.conf=.
+- =~/.config/gtk-4.0/gtk.css= stammt von Plasma (Breeze-Farben). Libadwaita-
+  Apps (Loupe, Rechner, Seahorse …) zeigen deshalb auch in Sway Breeze-Akzente.
+  Bewusst so gelassen, solange Plasma installiert ist. Nach dem Entfernen von
+  Plasma: =~/.config/gtk-4.0/gtk.css=, =colors.css=, =window_decorations.css=
+  und =assets/= löschen. Optional auch =gtk-modules= aus
+  =~/.config/gtk-3.0/settings.ini=.
+
+** Zeitgesteuert (Ersatz für darkman)
+
+darkman gibt es in Trixie nicht. Vorbereitet sind systemd-User-Timer
+(07:00 hell, 19:00 dunkel), die nur in der Sway-Sitzung wirken:
+
+#+begin_src sh
+systemctl --user enable --now theme-auto-light.timer theme-auto-dark.timer
+# Uhrzeiten ändern: systemd/theme-auto-*.timer, danach
+systemctl --user daemon-reload
+#+end_src
+
+* Hintergrundbild
+
+Datei: =config/sway/wallpaper=. Die erste Zeile ohne =#= zählt:
+
+#+begin_example
+~/Bilder/Wallpaper/1322308.jpeg fill
+#+end_example
+
+- Pfad (mit =~=) und Skalierung: =fill= füllt den Bildschirm und schneidet
+  bei anderem Seitenverhältnis ab. Das 16:9-Bild verliert auf dem 21:9-AOC
+  oben und unten etwas. Alternativen: =fit= (ganzes Bild, Ränder in der
+  Palettenfarbe), =stretch=, =center=, =tile=.
+- Übernehmen ohne Neuanmeldung:
+  #+begin_src sh
+  ~/.config/sway/scripts/theme-switch restore
+  #+end_src
+- Fehlt die Datei oder ist die Zeile leer, gibt es wieder die einfarbige
+  Fläche aus der Palette (=bg_hover=).
+- Sperrbildschirm (swaylock): zeigt dasselbe Bild weichgezeichnet und um 30 %
+  abgedunkelt, darüber einen halbtransparenten Kreis in den Palettenfarben.
+  Das Bild erzeugt =theme-gen= mit ImageMagick einmalig unter
+  =~/.cache/sway-desktop/lock-blur.jpg= und rechnet es nur neu, wenn sich das
+  Hintergrundbild ändert. Stärke anpassen in =scripts/theme-gen= (=-blur 0x10=,
+  =-colorize 30%=), danach =~/.cache/sway-desktop/lock-blur.*= löschen und
+  =theme-switch restore= aufrufen. Eine Uhr kann das Debian-swaylock nicht
+  anzeigen (das könnte nur swaylock-effects, das nicht in Debian ist).
+- Das Bild liegt nicht im Repo, sondern unter =~/Bilder/Wallpaper/=. Auf einem
+  frischen Rechner muss es dort vorhanden sein. Sonst erscheint die Farbe und
+  =theme-gen= meldet eine Warnung.
+
+* Mehrere Rechner (Laptop, Gaming-PC)
+
+Ein Repo für alle Rechner. Was nur für einen Rechner gilt, liegt in
+=hosts/<hostname>/= (Hostname wie =hostname -s=). Im Repo ist davon nur die
+Vorlage =hosts/default/=; alle anderen Ordner unter =hosts/= ignoriert Git
+(=.gitignore=), weil dort Monitor-Seriennummern und Hardware stehen.
+
+Die eigenen Rechner liegen in einem eigenen, privaten Repo (Standard:
+=~/git/sway-hosts/<hostname>/=, anders per Umgebungsvariable =SWAY_HOSTS=).
+=install.sh= verlinkt =hosts/<hostname>= dorthin. Gibt es den Rechner dort
+nicht, legt es =hosts/<hostname>/= als unversionierte Kopie von
+=hosts/default/= an.
+
+
+| Datei                           | Inhalt                                                 |
+|---------------------------------+--------------------------------------------------------|
+| =hosts/<rechner>/kanshi=          | Monitorprofile (→ =~/.config/kanshi/config=)             |
+| =hosts/<rechner>/sway.d/*.conf=   | zusätzliche Sway-Einstellungen, nach =config.d/= geladen |
+| =hosts/<rechner>/autostart-apps=  | zusätzliche Tray-Programme (optional)                  |
+| =hosts/<rechner>/apt-install.txt= | zusätzliche Pakete für =install-packages.sh= (optional)  |
+
+Beispiel Laptop: Profile für externen Monitor und Laptop, Touchpad, Deckel.
+
+Beispiel Gaming-PC (AMD RDNA4, 34"-Monitor):
+
+- =kanshi=: Profil =desk=, 3440x1440 bei 180 Hz, VRR nicht dauerhaft an.
+- =sway.d/20-gaming.conf=: startet =scripts/vrr-fullscreen= (VRR nur für
+  Spiele im Vollbild, siehe [[*Tipps für den Gaming-PC (AMD)][Tipps für den Gaming-PC]]).
+- =autostart-apps=: Steam und Discord minimiert ins Tray.
+- =apt-install.txt=: Kernel, Firmware und Mesa (auch 32-Bit) aus
+  trixie-backports, damit RDNA4 gut läuft, dazu =steam-installer=.
+  =install-packages.sh= schaltet dafür i386 ein. Voraussetzung: =contrib=
+  und =non-free= in den Paketquellen.
+- Discord ist nicht in Debian: das =.deb= von https://discord.com/download
+  holen und mit =sudo apt install ./discord-*.deb= installieren. Danach
+  aktualisiert es sich beim Start selbst.
+
+Zusätzliche Pakete für einen Rechner stehen in =hosts/<rechner>/apt-install.txt=
+(Format wie =packages/apt-install.txt=). Erlaubt sind dort auch
+=paket/trixie-backports= (Version aus backports) und =paket:i386=.
+
+Automatisch je nach Hardware, ohne Einstellung:
+
+- Waybar: Akku und Helligkeit erscheinen nur, wenn es sie gibt
+  (=/sys/class/power_supply/BAT*=, =/sys/class/backlight/*=). Den
+  CPU-Temperatursensor sucht =waybar-launch= selbst (AMD =k10temp=/=zenpower=,
+  Intel =coretemp=). Prüfen: =~/.config/sway/scripts/waybar-launch --print=.
+- Autostart: Programme, die nicht installiert sind (z. B. Synology Drive auf
+  dem PC), werden übersprungen.
+
+** Neuen Rechner einrichten (z. B. Gaming-PC)
+
+1. Debian 13 installieren, Repo klonen, Pakete installieren
+   (siehe [[*Installation auf einem frischen Rechner][Installation auf einem frischen Rechner]]).
+2. =./install.sh --system=. Gibt es =hosts/<hostname>/= noch nicht, legt
+   das Skript es als Kopie von =hosts/default/= an (ohne Monitorprofile).
+3. Bei Sway anmelden. Alle Monitore sind an, in Sways Standard-Anordnung.
+4. Super+P → „Anordnen (wdisplays)“ → anordnen → Apply, dann
+   Super+P → „Anordnung speichern …“ (z. B. =desk=).
+5. Im privaten Hosts-Repo committen und pushen:
+   #+begin_src sh
+   cd ~/git/sway-hosts && git add -A && git commit -m "Gaming-PC" && git push
+   #+end_src
+
+** Tipps für den Gaming-PC (AMD)
+
+- Bildwiederholrate im kanshi-Profil, z. B.:
+  #+begin_example
+  output "Hersteller Modell Serie" enable mode 2560x1440@165Hz position 0,0 scale 1
+  #+end_example
+  =monitor-save= übernimmt die aktuelle Rate.
+- FreeSync/VRR: Sway schaltet es nur je Monitor. Dauerhaft an
+  (=adaptive_sync on= im kanshi-Profil) flimmern manche Monitore auf dem
+  ruhenden Desktop (z. B. am Gaming-PC). Dann stattdessen nur für Spiele
+  im Vollbild, in =hosts/<pc>/sway.d/20-gaming.conf=:
+  #+begin_src conf
+  exec ~/.config/sway/scripts/vrr-fullscreen
+  #+end_src
+  Als Spiel gelten Steam-Spiele (=steam_app_*=), gamescope und =*.exe=;
+  erweitern über =VRR_GAMES= (siehe Kopf des Skripts). Log:
+  =~/.local/state/sway-desktop/vrr.log=. Im Spiel auf etwas unter die
+  Höchstrate begrenzen (z. B. 175 bei 180 Hz).
+- Optional in =hosts/<pc>/sway.d/20-gaming.conf=:
+  #+begin_src conf
+  # Spiele im Vollbild: kein Bildschirmschoner (gilt global schon für Vollbild)
+  # Tearing für Spiele erlauben (geringere Latenz), Sway 1.10:
+  for_window [class="^steam_app_"] allow_tearing yes
+  for_window [class="^steam_app_"] inhibit_idle fullscreen
+  #+end_src
+  Für Tearing muss es zusätzlich am Output erlaubt sein:
+  =output <name> allow_tearing yes= (in derselben Datei).
+- Steam läuft über XWayland. Gamescope (=gamescope=) gibt es in trixie-backports
+  (=sudo apt install -t trixie-backports gamescope=), falls ein Spiel Probleme macht.
+- Kein Touchpad, kein Deckel: =hosts/default/= enthält das bewusst nicht.
+
+* Farbschema tauschen
+
+Alle Farben stehen in =colors/<schema>.palette= (Spalten: Name, hell, dunkel).
+Kein anderes File enthält Farbwerte.
+
+Vorhandene Schemata:
+
+| Schema    | hell                    | dunkel                 |
+|-----------+-------------------------+------------------------|
+| =adwaita= | Adwaita (Standard)      | Adwaita-dark           |
+| =modus=   | =modus-operandi-tinted= | =modus-vivendi-tinted= |
+
+Umschalten: Menü /Darstellung/ (Super+T oder Rechtsklick auf den
+Hell/Dunkel-Button) → /Farbschema: …/. Das Menü schreibt den Namen nach
+=~/.config/sway-desktop/scheme= und wendet ihn sofort an. Die Modus-Werte
+stammen aus dem Emacs-Paket =modus-themes= (ELPA); Emacs selbst folgt dem
+Hell/Dunkel-Wechsel über =auto-dark=. =scripts/theme-gen= setzt sie in die
+Vorlagen =templates/*.in= ein (={{name}}=, ohne =#=: ={{name_hex}}=).
+
+Neues Schema, z. B. Nord:
+
+1. Palette kopieren und Werte ändern:
+   #+begin_src sh
+   cp colors/adwaita.palette colors/nord.palette
+   #+end_src
+2. Aktivieren:
+   #+begin_src sh
+   mkdir -p ~/.config/sway-desktop
+   echo nord > ~/.config/sway-desktop/scheme
+   ~/.config/sway/scripts/theme-switch restore
+   #+end_src
+3. Zurück zu Adwaita: Datei =~/.config/sway-desktop/scheme= löschen.
+
+GTK und Qt bleiben dabei Adwaita/Adwaita-dark – die Palette färbt Sway,
+Waybar, fuzzel, mako, swayosd, swaylock und foot.
+
+Terminal-Transparenz: =term_alpha= in der Palette (hell 0.92, dunkel 0.90;
+1 = deckend). Gilt für neu geöffnete foot-Fenster. Laufende Fenster behalten
+ihren Wert, weil foot die Deckkraft nicht per Escape-Sequenz umstellen kann.
+
+* Monitorprofile
+
+Datei: =hosts/<rechner>/kanshi= (z. B. =hosts/laptop/kanshi=). kanshi
+nimmt das *erste* passende Profil.
+
+| Profil        | Inhalt                                                     |
+|---------------+------------------------------------------------------------|
+| =extern-only=   | AOC 3440x1440@100 Hz, Laptop aus (Standard beim Anstecken) |
+| =laptop-links=  | Laptop links, AOC rechts daneben, unten bündig             |
+| =laptop-rechts= | AOC links, Laptop rechts daneben, unten bündig             |
+| =mobil=         | nur Laptop, Skalierung 1                                   |
+
+- Laptop-Panel: 1920x1200, 14". Skalierung 1 im Profil =mobil=, 1.25 neben dem AOC
+  (=laptop-links=, =laptop-rechts=).
+- Externer Monitor: angesprochen als ="Hersteller Modell Seriennummer"=
+  (aus der EDID), nicht über den Port.
+- Deckel zu → =eDP-1= aus, Deckel auf → an (=bindswitch= in
+  =hosts/<laptop>/sway.d/10-laptop.conf=).
+- Neu laden (Super+Shift+C): Sway setzt dabei alle Bildschirme zurück, kanshi
+  bemerkt das nicht. Deshalb wendet =kanshi-launch --reapply= (=exec_always=)
+  das zuletzt gewählte Profil danach erneut an. Vorher ging dabei z. B. das
+  Laptop-Panel im Profil =extern-only= wieder an.
+
+** Positionen berechnen
+
+Positionen sind *logische* Pixel, also nach der Skalierung, gemessen von oben links.
+
+| Bildschirm  | physisch  | Skalierung | logisch   |
+|-------------+-----------+------------+-----------|
+| AOC         | 3440x1440 |          1 | 3440x1440 |
+| Laptop eDP-1 | 1920x1200 |      1.25 | 1536x960  |
+
+- Laptop links: Laptop bei =0,480=, AOC bei =1536,0= (1536 = Breite des Laptops).
+- Laptop rechts: AOC bei =0,0=, Laptop bei =3440,480= (3440 = Breite des AOC).
+- =480= = 1440 − 960: Unterkanten bündig. Mit =0= statt =480= sind die
+  Oberkanten bündig.
+
+** Grafisch ausprobieren
+
+In Trixie gibt es zwei grafische Werkzeuge; =wdisplays= ist installiert:
+
+- =wdisplays=: Bildschirme mit der Maus anordnen, Auflösung und Skalierung
+  wählen, sofort anwenden. Es speichert selbst nichts – dafür gibt es
+  =monitor-save= (nächster Abschnitt). Start: Super+P → „Anordnen (wdisplays)“.
+- =nwg-displays=: ähnlich, schreibt aber eine Sway-Datei
+  (=~/.config/sway/outputs=). Die würde hier ins Repo fallen und mit kanshi
+  konkurrieren – daher nicht empfohlen.
+
+Achtung: kanshi stellt beim nächsten Ab- oder Anstecken (oder Super+P) wieder
+sein Profil her. Was nur in wdisplays eingestellt und nicht gespeichert ist,
+geht dann verloren.
+
+** Anordnung als Profil speichern (wdisplays → kanshi)
+
+1. Super+P → *Anordnen (wdisplays)*, Bildschirme zurechtschieben, *Apply*.
+2. Super+P → *Anordnung speichern …*, Namen eingeben (z. B. =schreibtisch=),
+   Enter.
+3. Fertig: Das Profil steht am Ende von =hosts/<rechner>/kanshi=, ist sofort
+   aktiv und erscheint ab jetzt im Menü.
+4. Im privaten Hosts-Repo committen:
+   #+begin_src sh
+   cd ~/git/sway-hosts
+   git add -A
+   git commit -m "kanshi: Profil schreibtisch"
+   git push
+   #+end_src
+
+Gibt es den Namen schon, fragt das Menü, ob überschrieben werden soll.
+Erlaubt sind Buchstaben, Ziffern, =-= und =_=.
+
+Dasselbe im Terminal (Skript =config/sway/scripts/monitor-save=):
+
+#+begin_src sh
+~/.config/sway/scripts/monitor-save --print        # nur anzeigen, nichts speichern
+~/.config/sway/scripts/monitor-save schreibtisch   # speichern ohne Rückfrage
+#+end_src
+
+Was gespeichert wird: für jeden Bildschirm Modus (Auflösung und gerundete
+Bildwiederholrate), Position und Skalierung, ausgeschaltete Bildschirme als
+=disable=. Das interne Panel steht als =eDP-1=, externe Monitore mit
+Hersteller, Modell und Seriennummer – das Profil passt also an jeder Buchse.
+
+Reihenfolge: Neue Profile stehen *hinter* =extern-only=. Beim Anstecken gewinnt
+daher weiter =extern-only=. Soll ein neues Profil der Standard werden, den
+Block in der Datei nach oben verschieben.
+
+** Umschalten (ohne kanshictl)
+
+Debian baut kanshi 1.5 *ohne* =kanshictl=, ein =kanshictl switch= gibt es also
+nicht. Stattdessen startet =scripts/kanshi-launch= kanshi neu:
+
+- =kanshi-launch <profil>= erzeugt eine Kopie der Config, in der das gewählte
+  Profil oben steht (=~/.local/state/sway-desktop/kanshi/config=), und startet
+  kanshi damit. Die Wahl gilt bis zum nächsten Login, auch beim Ab- und
+  Anstecken.
+- =kanshi-launch= ohne Argument nimmt wieder die normale Config. Im Menü heißt
+  das „Standard“.
+- Außerdem im Menü: „Anordnen (wdisplays)“ und „Anordnung speichern …“.
+- Protokoll: =~/.local/state/sway-desktop/kanshi.log=.
+
+Das Menü (Super+P, Waybar-Button „Monitor“) listet alle Profile aus der
+Config und meldet, wenn ein Profil nicht zu den angeschlossenen Monitoren passt.
+
+*Beim ersten Sway-Start prüfen*, ob Sway den Monitor genauso nennt:
+
+#+begin_src sh
+swaymsg -t get_outputs | grep -E '^Output'
+#+end_src
+
+Steht dort etwas anderes in Klammern (z. B. ein ausgeschriebener Hersteller),
+diesen Text in =hosts/<rechner>/kanshi= eintragen. Danach im Menü (Super+P)
+„Standard“ wählen, damit kanshi die Config neu einliest.
+Beispiel: ="AOC CU34G2XP <Seriennummer>"= (DP-2) für einen externen Monitor,
+="Lenovo Group Limited 0x403A Unknown"= (eDP-1) für das Laptop-Panel.
+
+** Neues Profil ergänzen
+
+Am einfachsten über [[*Anordnung als Profil speichern (wdisplays → kanshi)][wdisplays und „Anordnung speichern …“]].
+Von Hand:
+
+1. Monitor anschließen, Namen ermitteln (=swaymsg -t get_outputs=).
+2. In =hosts/<rechner>/kanshi= ein Profil anlegen. kanshi 1.5 in Trixie kennt
+   noch keine =alias=-Zeilen, daher den vollen Namen in jedes Profil schreiben:
+   #+begin_example
+   profile buero {
+       output "Dell Inc. DELL U2720Q ABC123" enable mode 3840x2160@60Hz position 0,0 scale 1.5
+       output eDP-1 enable mode 1920x1200@60Hz position 2560,480 scale 1.25
+       exec ~/.config/sway/scripts/waybar-launch
+   }
+   #+end_example
+3. Die Zeile =exec … waybar-launch= nicht vergessen (Bars, Tray).
+4. Im Menü (Super+P) „Standard“ wählen, damit kanshi neu einliest. Das neue
+   Profil erscheint automatisch im Menü.
+
+* Menübefehl (fuzzel → rofi)
+
+Alle Menü-Skripte rufen =dmenu= (Auswahl aus einer Liste), =dmenu_mono= (Liste
+mit Spalten in Festbreitenschrift, z. B. SSH-Hosts) bzw. =dinput= (freie
+Texteingabe, z. B. Profilname) aus =config/sway/scripts/lib.sh= auf.
+Dort stehen die Befehle an genau einer Stelle:
+
+#+begin_src sh
+DMENU_CMD=(fuzzel --dmenu --prompt)
+DMENU_MONO_CMD=(fuzzel --dmenu --font "JetBrains Mono:size=11" --width 60 --prompt)
+DINPUT_CMD=(fuzzel --dmenu --prompt-only)
+# später z. B.:
+DMENU_CMD=(rofi -dmenu -i -p)
+DINPUT_CMD=(rofi -dmenu -p)
+#+end_src
+
+Den Programmstarter selbst setzt =$launcher= in =config.d/00-variables.conf=.
+
+* Prüfen
+
+#+begin_src sh
+sway --validate
+for f in config/waybar/*.jsonc; do sed '/^[[:space:]]*\/\//d' "$f" | jq empty && echo "$f ok"; done
+shellcheck -x -P config/sway/scripts config/sway/scripts/* *.sh
+foot --check-config && fuzzel --check-config
+#+end_src
+
+In den =.jsonc=-Dateien Kommentare nur als ganze Zeilen (=// …=) schreiben,
+weil =waybar-launch= sie vor dem Einlesen mit jq entfernt.
+
+* Plasma später entfernen
+
+Vorher einige Tage nur Sway nutzen. Dann:
+
+1. Behaltenswertes als manuell markieren (sudo):
+   #+begin_src sh
+   ./remove-plasma.sh --mark
+   #+end_src
+2. Probelauf lesen:
+   #+begin_src sh
+   ./remove-plasma.sh
+   #+end_src
+   Das Skript simuliert =apt-get -s purge --autoremove …=
+   und meldet laut, wenn etwas aus =packages/apt-install.txt= oder
+   =packages/keep-after-plasma.txt= mit entfernt würde. Darunter steht, was
+   =autoremove= zusätzlich entfernt (ohne Bibliotheken).
+3. Fehlt etwas, das du behalten willst? In =packages/keep-after-plasma.txt=
+   eintragen, Schritt 1 und 2 wiederholen.
+4. Wirklich entfernen:
+   #+begin_src sh
+   ./remove-plasma.sh --wirklich
+   #+end_src
+
+Wichtig aus dem Probelauf vom 21.11.2026:
+- firefox, thunderbird, keepassxc, sddm, kdeconnect, rsync, fwupd,
+  smartmontools und sshfs waren nur „automatisch“ installiert und wären mit
+  weggefallen. Sie stehen jetzt in =keep-after-plasma.txt=.
+- Mit weg gehen u. a. VLC, juk, dragonplayer, orca und speech-dispatcher.
+  Als Videoplayer steht seit 22.11.2026 =mpv= in =apt-install.txt=.
+- Probelauf vom 22.11.2026 (Laptop): =kdeconnect= hängt fest an
+  =plasma-desktoptheme=. Es wird nicht genutzt und steht deshalb seit
+  22.11.2026 in =plasma-remove.txt= (vorher bewusst behalten). LibreOffice Calc/Impress/Draw waren nur „automatisch“ installiert und
+  wären mitgegangen; sie stehen jetzt samt =libreoffice-gtk3= in
+  =apt-install.txt= (=libreoffice-kf6/-qt6= gehen mit Plasma).
+- =remove-plasma.sh= behält auch =hosts/<rechner>/apt-install.txt= (Gaming-PC:
+  Steam, Grafik aus backports).
+- Vorher sichern: Einträge aus KWallet (=kwalletmanager= geht mit weg) und
+  WLAN-Passwörter, die NetworkManager dort abgelegt hat – =nm-applet= fragt
+  sie danach neu ab und speichert sie im GNOME-Schlüsselbund.
+- Seit 22.11.2026 ist greetd der Anmeldebildschirm. SDDM ist nur noch als
+  Rückfall installiert (in =keep-after-plasma.txt=). Läuft greetd einige Zeit
+  ohne Probleme: =sddm= aus =keep-after-plasma.txt= streichen, dann geht es
+  mit Plasma weg.
+
+** Nach dem Entfernen
+
+- Sway-Sitzung starten und alle Tray-Programme, Drucken, Bluetooth und NAS prüfen.
+- Plasmas GTK-Reste löschen (siehe [[*Einfluss auf Plasma (geprüft)][Einfluss auf Plasma]]).
+- In =config/sway/scripts/session= den Block zu =plasma-gtk-theme= entfernen.
+- Alte KDE-Configs unter =~/.config= (=k*rc=, =plasma*=, =kdeglobals=, …)
+  nach Belieben in ein Backup-Verzeichnis verschieben.
+
+* Anmeldebildschirm (greetd + nwg-hello)
+
+Seit 22.11.2026 statt SDDM. greetd ist nur der Anmeldedienst, die Oberfläche
+ist *nwg-hello* (grafisch, GTK). Es läuft in einem eigenen kleinen Sway als
+Systembenutzer =_greetd=: Hintergrundbild, Uhr und Datum (deutsch),
+Sitzungswahl (Sway, Plasma), Benutzerwahl, Knöpfe für Schlafen, Neustart,
+Ausschalten. Die letzte Sitzung und den letzten Benutzer merkt es sich.
+
+| Datei im Repo                   | installiert nach                                        | Inhalt                                             |
+|---------------------------------+---------------------------------------------------------+----------------------------------------------------|
+| =system/greetd/config.toml=       | =/etc/greetd/config.toml=                                 | startet Sway mit der Greeter-Config, VT 7          |
+| =system/nwg-hello/sway-config=    | =/etc/nwg-hello/sway-config=                              | deutsches Layout, Deckel, Notausgang Super+Shift+E |
+| =system/nwg-hello/nwg-hello.json= | =/etc/nwg-hello/nwg-hello.json=                           | Sitzungsordner, Sprache, Uhrformat                 |
+| =templates/nwg-hello.css.in=      | =/etc/nwg-hello/nwg-hello.css=                            | Farben aus der Palette, immer dunkel               |
+| Bild aus =config/sway/wallpaper=  | =/usr/local/share/backgrounds/sway-desktop/wallpaper.jpg= | Hintergrund (der Greeter darf =~= nicht lesen)       |
+
+- Einrichten bzw. nach Änderungen (auch neues Hintergrundbild) neu
+  installieren: =./install.sh --system= (sudo, nur geänderte Dateien).
+- Einschalten (SDDM aus, greetd an): =./install.sh --greetd=. Wirkt beim
+  nächsten Neustart.
+- Vorschau ohne Umschalten: =nwg-hello -t= (Testmodus; legt sich über den
+  ganzen Bildschirm, beenden mit =pkill -x nwg-hello= aus einem anderen
+  Terminal bzw. per SSH).
+- Schlüsselbund: =/etc/pam.d/greetd= (aus dem Debian-Paket) entsperrt den
+  GNOME-Schlüsselbund beim Login – Claude, Element usw. funktionieren wie
+  unter SDDM.
+- Debian-Besonderheiten, die =install.sh= ausgleicht: =/var/cache/nwg-hello=
+  muss =_greetd= gehören (sonst merkt sich nwg-hello nichts); =_greetd= kommt
+  zusätzlich in die Gruppen =video= und =render=.
+
+** Zurück zu SDDM (Notfall)
+
+Erscheint nach dem Neustart kein Anmeldebildschirm: Strg+Alt+F2 → auf der
+Textkonsole anmelden, dann
+
+#+begin_src sh
+sudo systemctl disable greetd && sudo systemctl enable sddm
+sudo reboot
+#+end_src
+
+Fehlersuche: =journalctl -b -u greetd= und =sudo cat /tmp/nwg-hello.log=
+(falls mit =-l= gestartet).
+
+* Bekannte Grenzen
+
+- Tray-Symbole (nm-applet, udiskie, blueman) sind einfarbig. Waybar holt sie
+  aus dem Symbolthema in gsettings. Adwaita hat dafür keine hellen Varianten,
+  deshalb schaltet =theme-switch= zwischen Breeze und Breeze-Dark
+  (=kf6-breeze-icon-theme=, ohne Plasma-Abhängigkeit). Plasmas eigener Wert
+  wird wie =gtk-theme= beim Abmelden zurückgeschrieben.
+- Electron-Apps (Claude, Element) erzeugen ihr Tray-Symbol nur beim
+  Programmstart als Bild passend zum damaligen Modus und tauschen es beim
+  Umschalten nicht aus. Damit helle wie dunkle Symbole immer lesbar sind, hat
+  das Tray einen eigenen mittelgrauen Hintergrund (=tray_bg= in der Palette).
+  Wer das zum Modus passende Symbol will, startet die App nach dem
+  Umschalten neu.
+- Font Awesome in Debian ist Version 4.7. Fehlt ein Symbol, steht in der
+  Leiste ein Kästchen – dann ein anderes Symbol aus 4.7 wählen.
+- Qt-Apps übernehmen Hell/Dunkel erst nach einem Neustart der App.
+- Bildschirmsperre: Sway verhindert sie automatisch nur bei Vollbild. Für
+  Videos im Fenster oder Calls das Auge in der unteren Leiste anklicken
+  (Waybar-Modul =idle_inhibitor=). Mit zwei Monitoren hat jede untere Leiste
+  ihr eigenes Auge; es reicht, eines einzuschalten.
+- Das Waybar-Modul für die Helligkeit zeigt immer das Laptop-Panel,
+  auch wenn es aus ist.
+- Nachtlicht: Koordinaten in =scripts/nightlight= auf den eigenen Ort setzen.

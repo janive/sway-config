@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Power-Menü: Sperren, Abmelden, Bereitschaft, Neustart, Herunterfahren
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+choice="$(printf '%s\n' Sperren Abmelden Bereitschaft Neustart Herunterfahren \
+          | dmenu 'Power › ')" || exit 0
+
+case "$choice" in
+    Sperren)        "$SD_SCRIPTS/lock" ;;
+    Abmelden)       swaymsg exit ;;
+    Bereitschaft)   systemctl suspend ;;     # swayidle sperrt vorher (before-sleep)
+    Neustart)       systemctl reboot ;;
+    Herunterfahren) systemctl poweroff ;;
+esac

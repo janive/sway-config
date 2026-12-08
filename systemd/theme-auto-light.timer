@@ -1,0 +1,12 @@
+# Morgens hell. Aktivieren: systemctl --user enable --now theme-auto-light.timer theme-auto-dark.timer
+[Unit]
+Description=Sway: morgens auf hell umschalten
+
+[Timer]
+OnCalendar=*-*-* 07:00
+# Kein Persistent: verpasste Zeitpunkte nicht nachholen – beim Login
+# stellt theme-switch restore den zuletzt gesetzten Modus her.
+Unit=theme-auto@light.service
+
+[Install]
+WantedBy=timers.target

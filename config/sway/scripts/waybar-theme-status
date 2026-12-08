@@ -1,0 +1,8 @@
+#!/bin/sh
+# Text für den Hell/Dunkel-Button in Waybar (JSON für custom/theme)
+mode="$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/sway-desktop/mode" 2>/dev/null || echo light)"
+if [ "$mode" = dark ]; then
+    printf '{"text":"Dunkel","tooltip":"Darstellung: dunkel\\nKlick: hell · Rechtsklick: Menü","class":"dark"}\n'
+else
+    printf '{"text":"Hell","tooltip":"Darstellung: hell\\nKlick: dunkel · Rechtsklick: Menü","class":"light"}\n'
+fi

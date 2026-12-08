@@ -1,0 +1,19 @@
+# Editor- und Temp-Dateien
+*.tmp
+*~
+*.bak-*
+*.swp
+.#*
+\#*#
+
+# Rechnerspezifisches (Monitor-Seriennummern, Hardware) liegt im privaten
+# Repo sway-hosts und wird per Symlink eingebunden – nur die Vorlage gehört hierher.
+/hosts/*
+!/hosts/default/
+
+# Persönliche Einstellungen (Vorlage: local.conf.example)
+local.conf
+
+# Erzeugte Dateien und Logs
+*.log
+*.log.1

@@ -1,0 +1,167 @@
+# Pakete für die Sway-Umgebung (nur Debian 13 Trixie / trixie-backports).
+# Eine Zeile = ein Paket, Kommentare mit '#'.
+# Alles hier wird installiert UND per 'apt-mark manual' markiert,
+# damit ein späteres Entfernen von Plasma nichts davon mitnimmt.
+
+# --- Compositor & Basis
+sway
+swaybg
+swayidle
+swaylock
+xwayland
+kanshi
+wdisplays
+waybar
+fuzzel
+mako-notifier
+swayosd
+wl-clipboard
+xdg-utils
+xdg-user-dirs
+libnotify-bin
+dconf-cli
+gsettings-desktop-schemas
+jq
+fd-find
+fzf
+
+# --- Portale
+xdg-desktop-portal
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+
+# --- Polkit-Agent & Schlüsselbund
+mate-polkit
+gnome-keyring
+libsecret-tools
+seahorse
+
+# --- Terminal
+foot
+foot-themes
+
+# --- Dateimanager & Archive
+thunar
+thunar-archive-plugin
+thunar-volman
+tumbler
+webp-pixbuf-loader
+ffmpegthumbnailer
+gvfs
+gvfs-backends
+gvfs-fuse
+file-roller
+zip
+unzip
+7zip
+unar
+
+# --- Zwischenablage
+cliphist
+
+# --- Emoji-Picker (fuzzel): Tippen unter Wayland, deutsche Namen aus Unicode CLDR
+wtype
+unicode-cldr-core
+unicode-data
+
+# --- Drucken (Epson EcoTank ET-1810)
+cups
+system-config-printer
+printer-driver-escpr
+avahi-daemon
+
+# --- Bluetooth, Netzwerk
+bluez
+blueman
+network-manager
+network-manager-gnome
+
+# --- Sound
+pipewire
+pipewire-pulse
+wireplumber
+# Metapaket: zusätzlich Bluetooth-Audio (libspa-0.2-bluetooth) und ALSA über PipeWire
+pipewire-audio
+pavucontrol
+playerctl
+
+# --- Helligkeit, Energie, Nachtlicht
+brightnessctl
+power-profiles-daemon
+upower
+wlsunset
+
+# --- Laufwerke
+udiskie
+gnome-disk-utility
+
+# --- Screenshots
+grim
+slurp
+swappy
+# Weichgezeichnetes Hintergrundbild für den Sperrbildschirm
+imagemagick
+
+# --- Programme
+loupe
+evince
+gnome-calculator
+btop
+ncdu
+gnome-system-monitor
+emacs-pgtk
+# LibreOffice: von der KDE-Installation nur „automatisch“ installiert,
+# Calc/Impress/Draw gingen sonst mit Plasma weg. GTK-Oberfläche statt kf6/qt6.
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-draw
+libreoffice-math
+libreoffice-gtk3
+libreoffice-l10n-de
+libreoffice-help-de
+# Standardprogramme (config/mime-defaults.list)
+mpv
+foliate
+# farbige Vorschau in der Dateisuche
+bat
+
+# --- Themes (GTK + Qt passend zu Adwaita)
+gnome-themes-extra
+adwaita-icon-theme
+# Symbolthema Breeze/Breeze-Dark (Tray-Symbole hell/dunkel) – KDE-Paket ohne Plasma-Abhängigkeit
+kf6-breeze-icon-theme
+adwaita-qt
+adwaita-qt6
+qt5ct
+qt6ct
+qtwayland5
+qt6-wayland
+
+# --- Schriften
+fonts-noto
+fonts-noto-color-emoji
+fonts-font-awesome
+fonts-jetbrains-mono
+
+# --- Werkzeuge für dieses Repo und das System
+shellcheck
+git
+# Firmware-Updates (BIOS, SSD, Dock …): fwupdmgr refresh && fwupdmgr update
+fwupd
+# Sicherheitsupdates automatisch + tägliches "apt update" (APT::Periodic),
+# damit das Update-Modul in Waybar aktuelle Zahlen zeigt
+unattended-upgrades
+
+# --- Eigene Programme (aus Debian)
+# Firefox kommt auf dem Laptop aus dem Mozilla-Repo, Element und Signal aus
+# deren eigenen Repos – die stehen bewusst NICHT hier (siehe README.org).
+# keepassxc-full: mit Browser-Anbindung und YubiKey (keepassxc ist nur ein Übergangspaket)
+keepassxc-full
+thunderbird
+flatpak
+
+# --- Anmeldebildschirm (ersetzt SDDM): greetd + grafischer Greeter nwg-hello
+# Einrichtung: ./install.sh --system, Umschalten: ./install.sh --greetd
+greetd
+nwg-hello

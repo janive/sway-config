@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Fenster-Menü: alle offenen Fenster (alle Arbeitsbereiche, Monitore und das
+# Scratchpad) auflisten und das gewählte fokussieren.
+# Nachbau von "rofi -show window".
+#
+#   menu-windows      Tastenkürzel Super+Shift+W
+#
+# Format: [Arbeitsbereich]  Programm — Fenstertitel   (mit Programmsymbol)
+# Das aktuell fokussierte Fenster steht unten, damit Enter nicht nur
+# "hierbleiben" bedeutet.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# Zeilen: "<con_id>\t<Anzeige>\t<Symbol>"
+rows="$(swaymsg -t get_tree -r | jq -r '
+    def views: (.nodes[]?, .floating_nodes[]?) | if (.pid? // null) != null then . else views end;
+    [ .nodes[] | select(.name != "__i3")          # Ausgaben (Monitore)
+      | .nodes[]                                   # Arbeitsbereiche
+      | .name as $ws | views | {ws: $ws, v: .} ]
+    + [ .nodes[] | select(.name == "__i3") | .nodes[] | views | {ws: "Scratchpad", v: .} ]
+    | sort_by(.v.focused)                          # fokussiertes Fenster ans Ende
+    | .[]
+    | (.v.app_id // .v.window_properties.class // "?") as $app
+    # Symbol: Wayland-app_id unverändert (passt meist zum Desktop-Eintrag),
+    # X11-Klasse kleingeschrieben
+    | (.v.app_id // (.v.window_properties.class // "" | ascii_downcase)) as $icon
+    | "\(.v.id)\t[\(.ws)]  \($app) — \(.v.name // "")\t\($icon)"
+')"
+
+[[ -n "$rows" ]] || { notify "Fenster" "Keine offenen Fenster"; exit 0; }
+
+# Anzeige mit Symbolen (dmenu-Erweiterung "\0icon\x1f<name>", versteht fuzzel und rofi)
+sel="$(while IFS=$'\t' read -r _ text icon; do
+           printf '%s\0icon\x1f%s\n' "$text" "$icon"
+       done <<<"$rows" | dmenu 'Fenster › ')" || exit 0
+[[ -n "$sel" ]] || exit 0
+
+# Auswahl zurück auf die con_id abbilden (erste passende Zeile)
+id="$(awk -F'\t' -v s="$sel" '$2 == s { print $1; exit }' <<<"$rows")"
+[[ -n "$id" ]] || exit 0
+swaymsg -q "[con_id=$id] focus"

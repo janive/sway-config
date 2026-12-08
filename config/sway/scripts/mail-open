@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Klick auf custom/mail: ungelesene Mails im Posteingang in mu4e zeigen.
+#
+# Läuft Emacs (Server), öffnet es dort die Suche und holt das Fenster nach
+# vorn. Sonst startet Emacs mit mu4e.
+set -uo pipefail
+
+query='maildir:/mailbox/INBOX AND flag:unread AND NOT flag:trashed'
+
+if emacsclient --eval t >/dev/null 2>&1; then
+    # mu4e läuft meist schon im Hintergrund; (mu4e t) startet es sonst still
+    emacsclient --no-wait --eval "(progn
+        (require 'mu4e)
+        (unless (mu4e-running-p) (mu4e t))
+        (mu4e-search \"$query\"))" >/dev/null
+    swaymsg -q '[app_id="emacs"] focus' 2>/dev/null || true
+else
+    setsid -f emacs --funcall mu4e >/dev/null 2>&1
+fi

@@ -1,0 +1,46 @@
+# Farbschema "adwaita" – die EINZIGE Stelle für Farben im Repo.
+#
+# Spalten: Name  Hell  Dunkel
+# bin/theme-gen ersetzt in templates/*.in jedes {{name}} durch den Wert
+# der aktiven Spalte. Für ein anderes Schema: Datei kopieren
+# (z. B. colors/nord.palette), Werte ändern und in
+# ~/.config/sway-desktop/scheme den Namen eintragen ("nord").
+#
+# name        hell       dunkel
+bg            #fafafa    #242424
+bg_alt        #ebebeb    #303030
+bg_hover      #dedede    #3a3a3a
+fg            #2e2e2e    #f0f0f0
+fg_dim        #77767b    #9a9996
+border        #d0d0d0    #454545
+accent        #3584e4    #3584e4
+accent_fg     #ffffff    #ffffff
+accent_text   #1c71d8    #78aeed
+urgent        #c01c28    #ed333b
+warning       #9c6e03    #f8e45c
+success       #26a269    #57e389
+# Hintergrund des Tray-Bereichs: mittleres Grau, damit sowohl helle als auch
+# dunkle Tray-Symbole lesbar sind (Electron-Apps wie Claude und Element
+# wählen ihr Symbol nur beim Start und wechseln es nicht mit dem Modus).
+tray_bg       #8a8a8a    #6a6a6a
+# Terminal (foot): Hinter-/Vordergrund und die 16 ANSI-Farben
+term_bg       #ffffff    #1e1e1e
+# Deckkraft des Terminal-Hintergrunds (1 = deckend, 0 = durchsichtig)
+term_alpha    0.92       0.90
+term_fg       #2e2e2e    #f0f0f0
+c0            #2e2e2e    #241f31
+c1            #c01c28    #ed333b
+c2            #26a269    #57e389
+c3            #a2734c    #f8e45c
+c4            #1c71d8    #51a1ff
+c5            #813d9c    #c061cb
+c6            #0a8a9e    #4fd2fd
+c7            #c0bfbc    #c0bfbc
+c8            #5e5c64    #5e5c64
+c9            #e01b24    #f66151
+c10           #2ec27e    #8ff0a4
+c11           #c88800    #f9f06b
+c12           #3584e4    #99c1f1
+c13           #9141ac    #dc8add
+c14           #0ab9dc    #93ddff
+c15           #ffffff    #f6f5f4

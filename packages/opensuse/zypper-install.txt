@@ -1,0 +1,189 @@
+# Pakete für die Sway-Umgebung auf openSUSE Tumbleweed.
+# Gegenstück zu packages/apt-install.txt (Debian) – gleiche Gliederung.
+# Eine Zeile = ein Paket, Kommentare mit '#'. Installiert von
+# install-packages.sh (zypper install). Namen geprüft gegen die
+# Tumbleweed-Repos oss/non-oss vom 22.11.2026.
+#
+# Nicht in Tumbleweed (Ersatz in Klammern):
+#   swayosd    (scripts/osd: wpctl/brightnessctl + mako-Fortschrittsbalken)
+#   nwg-hello  (ReGreet: regreet, Einrichtung über install.sh --system)
+#   Signal, Element (Flatpak: packages/opensuse/flatpak-install.txt)
+
+# --- Compositor & Basis
+sway
+swaybg
+swayidle
+swaylock
+xwayland
+kanshi
+wdisplays
+waybar
+fuzzel
+mako
+wl-clipboard
+xdg-utils
+xdg-user-dirs
+libnotify-tools
+dconf
+gsettings-desktop-schemas
+jq
+fd
+fzf
+
+# --- Portale
+xdg-desktop-portal
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+
+# --- Polkit-Agent & Schlüsselbund
+mate-polkit
+gnome-keyring
+# entsperrt den Schlüsselbund beim Login (install.sh --system trägt es in
+# /etc/pam.d/greetd ein – Tumbleweeds greetd-PAM tut das nicht von selbst)
+gnome-keyring-pam
+secret-tool
+seahorse
+
+# --- Terminal
+foot
+foot-themes
+
+# --- Dateimanager & Archive
+thunar
+thunar-archive-plugin
+thunar-volman
+tumbler
+webp-pixbuf-loader
+ffmpegthumbnailer
+gvfs
+gvfs-backends
+gvfs-backend-samba
+gvfs-fuse
+file-roller
+zip
+unzip
+7zip
+unar
+
+# --- Zwischenablage
+cliphist
+
+# --- Emoji-Picker (fuzzel): gleiche Pfade wie Debian (/usr/share/unicode/…)
+wtype
+# deutsche Namen (CLDR annotations, de) – in Tumbleweed älterer Stand (2019),
+# neuere Emojis haben dann keinen deutschen Namen
+cldr-emoji-annotation
+# emoji-test.txt (Reihenfolge, Gruppen)
+unicode-emoji
+
+# --- Drucken (Epson EcoTank ET-1810)
+cups
+cups-filters
+system-config-printer
+epson-inkjet-printer-escpr
+avahi
+nss-mdns
+
+# --- Bluetooth, Netzwerk
+bluez
+blueman
+NetworkManager
+NetworkManager-applet
+
+# --- Sound
+pipewire
+pipewire-pulseaudio
+pipewire-alsa
+# Bluetooth-Audio u. a. (bei Debian im Metapaket pipewire-audio)
+pipewire-spa-plugins-0_2
+wireplumber
+pavucontrol
+playerctl
+
+# --- Helligkeit, Energie, Nachtlicht
+brightnessctl
+power-profiles-daemon
+upower
+wlsunset
+
+# --- Laufwerke
+udiskie
+gnome-disk-utility
+
+# --- Screenshots
+grim
+slurp
+swappy
+# Weichgezeichnetes Hintergrundbild für den Sperrbildschirm
+ImageMagick
+
+# --- Programme
+loupe
+evince
+gnome-calculator
+btop
+ncdu
+gnome-system-monitor
+# emacs-x11 enthält auch /usr/bin/emacs-wayland (pgtk); Tumbleweeds
+# /usr/bin/emacs startet es automatisch, wenn XDG_SESSION_TYPE=wayland
+emacs
+emacs-x11
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-draw
+libreoffice-math
+libreoffice-gtk3
+libreoffice-l10n-de
+# Standardprogramme (config/mime-defaults.list)
+mpv
+foliate
+# farbige Vorschau in der Dateisuche
+bat
+
+# --- Themes (GTK + Qt passend zu Adwaita)
+adwaita-icon-theme
+gtk2-metatheme-adwaita
+# Symbolthema Breeze/Breeze-Dark (Tray-Symbole hell/dunkel)
+kf6-breeze-icons
+adwaita-qt5
+adwaita-qt6
+qt5ct
+qt6ct
+libqt5-qtwayland
+qt6-wayland
+
+# --- Schriften
+google-noto-sans-fonts
+google-noto-serif-fonts
+google-noto-coloremoji-fonts
+# Waybar-Symbole: Font Awesome 4.7 an den alten Codepunkten. Tumbleweed hat
+# nur Font Awesome 7 (andere Namen, Bluetooth in "Brands") – die Symbols
+# Nerd Font enthält FA 4.7 vollständig an denselben Stellen.
+nerdfonts-symbolsonly-fonts
+jetbrains-mono-fonts
+
+# --- Werkzeuge für dieses Repo und das System
+ShellCheck
+git
+# Firmware-Updates (BIOS, SSD, Dock …): fwupdmgr refresh && fwupdmgr update
+fwupd
+
+# --- Eigene Programme
+MozillaFirefox
+MozillaThunderbird
+# mit Browser-Anbindung und YubiKey
+keepassxc
+flatpak
+
+# --- Mail (mu4e) und Kontakte – siehe ~/git/emacs_config/EMAIL.org
+maildir-utils
+isync
+msmtp
+python3-vdirsyncer
+python3-khard
+
+# --- Anmeldebildschirm: greetd + grafischer Greeter ReGreet (GTK4)
+# Einrichtung: ./install.sh --system, Umschalten: ./install.sh --greetd
+greetd
+regreet

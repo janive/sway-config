@@ -1,0 +1,7 @@
+# Erzeugt von theme-gen ({{mode}}) – nicht von Hand ändern, sondern colors/*.palette.
+# Klasse                 Rahmen       Hintergrund  Text         Indikator    Kindrahmen
+client.focused          {{accent}}   {{accent}}   {{accent_fg}} {{accent}}  {{accent}}
+client.focused_inactive {{bg_alt}}   {{bg_alt}}   {{fg}}       {{border}}   {{border}}
+client.unfocused        {{bg}}       {{bg}}       {{fg_dim}}   {{border}}   {{border}}
+client.urgent           {{urgent}}   {{urgent}}   {{accent_fg}} {{urgent}}  {{urgent}}
+client.background       {{bg}}

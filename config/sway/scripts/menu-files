@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Dateisuche: alle Dateien und Ordner im Home-Verzeichnis mit fzf durchsuchen.
+# fd liefert die Liste (Debian: fdfind, Tumbleweed: fd), fzf filtert unscharf beim Tippen.
+# Läuft in einem schwebenden foot-Fenster (Sway-Regel app_id="menu-files").
+#
+#   menu-files          Tastenkürzel Super+Shift+F (öffnet das Fenster)
+#
+# Bedienung:
+#   tippen              unscharf filtern (fzf-Syntax: 'genau  ^anfang  ende$  !nicht)
+#   Enter               Datei/Ordner mit der Standard-Anwendung öffnen (xdg-open)
+#   Alt+1 / Strg+O      Ordner der Datei im Dateimanager öffnen
+#   Strg+Y              Pfad in die Zwischenablage kopieren
+#   Alt+H               versteckte und per .gitignore ausgeschlossene Dateien dazunehmen
+#   Alt+P               Vorschau ein/aus
+#   Esc                 schließen
+#
+# Interne Aufrufe: --inner (im Terminal), --list [--all], --preview <pfad>
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# ===================== Konfiguration =====================
+SEARCH_DIR="$HOME"
+OPEN_CMD="xdg-open"
+TERMINAL_CMD=(foot --app-id=menu-files --title=Dateisuche)
+# =========================================================
+
+self="$(readlink -f "$0")"
+
+fd_cmd() {
+    if command -v fdfind >/dev/null 2>&1; then echo fdfind
+    elif command -v fd >/dev/null 2>&1; then echo fd
+    fi
+}
+
+list() {
+    local fd extra=()
+    fd="$(fd_cmd)"
+    [[ ${1:-} == --all ]] && extra=(--hidden --no-ignore --exclude .git)
+    if [[ -n $fd ]]; then
+        # Pfade relativ zu SEARCH_DIR, Ordner mit abschließendem /
+        "$fd" --color never --base-directory "$SEARCH_DIR" "${extra[@]}"
+    else
+        (cd "$SEARCH_DIR" && find . -mindepth 1 -name '.*' -prune -o -print 2>/dev/null | sed 's|^\./||')
+    fi
+}
+
+preview() {
+    local path="$SEARCH_DIR/$1" mime
+    if [[ -d $path ]]; then
+        ls -1 --group-directories-first --color=always -- "$path"
+        return
+    fi
+    mime="$(file --brief --mime-type -- "$path" 2>/dev/null)"
+    case $mime in
+        text/*|application/json|application/xml|application/x-shellscript|inode/x-empty)
+            # bat heißt unter Debian batcat
+            if command -v batcat >/dev/null 2>&1; then
+                batcat --color=always --style=numbers --line-range=:300 -- "$path"
+            elif command -v bat >/dev/null 2>&1; then
+                bat --color=always --style=numbers --line-range=:300 -- "$path"
+            else
+                head -n 300 -- "$path"
+            fi ;;
+        *)  file --brief -- "$path"
+            echo "$mime"
+            du -h -- "$path" | cut -f1 ;;
+    esac
+}
+
+open_detached() {
+    setsid -f "$OPEN_CMD" "$1" >/dev/null 2>&1 </dev/null
+}
+
+inner() {
+    local out key sel path
+    out="$(list | fzf \
+        --scheme=path --layout=reverse --border=none --info=inline-right \
+        --prompt='Datei › ' \
+        --header=$'Enter öffnen · Alt+1 Ordner · Strg+Y Pfad kopieren\nAlt+H auch versteckte · Alt+P Vorschau · Esc schließen' \
+        --expect=enter,alt-1,ctrl-o,ctrl-y \
+        --preview="$(printf '%q' "$self") --preview {}" \
+        --preview-window='right,50%,border-left' \
+        --bind="alt-p:toggle-preview" \
+        --bind="alt-h:reload($(printf '%q' "$self") --list --all)+change-prompt(Alle › )")" || exit 0
+
+    key="$(sed -n 1p <<<"$out")"
+    sel="$(sed -n 2p <<<"$out")"
+    [[ -n $sel ]] || exit 0
+    path="$SEARCH_DIR/${sel%/}"
+
+    case $key in
+        alt-1|ctrl-o)
+            if [[ -d $path ]]; then open_detached "$path"
+            else open_detached "$(dirname "$path")"; fi ;;
+        ctrl-y)
+            printf '%s' "$path" | wl-copy
+            notify "Dateisuche" "Pfad kopiert: ${path/#$HOME/\~}" ;;
+        *)  open_detached "$path" ;;
+    esac
+}
+
+case ${1:-} in
+    --inner)   inner ;;
+    --list)    list "${2:-}" ;;
+    --preview) preview "${2:-}" ;;
+    *)         setsid -f "${TERMINAL_CMD[@]}" "$self" --inner >/dev/null 2>&1 </dev/null ;;
+esac

@@ -1,0 +1,46 @@
+# Farbschema "modus" – Modus-Themes von Protesilaos Stavrou:
+#   hell   = modus-operandi-tinted
+#   dunkel = modus-vivendi-tinted
+# Werte aus modus-themes 20261031 (ELPA), ausgelesen mit
+# modus-themes-get-color-value. Rechts steht jeweils der Modus-Name.
+#
+# Aktivieren: Menü Darstellung (Super+T) → "Farbschema: modus", oder
+#   echo modus > ~/.config/sway-desktop/scheme; theme-switch restore
+#
+# name        hell       dunkel        Modus-Name
+bg            #fbf7f0    #0d0e1c     # bg-main
+bg_alt        #efe9dd    #1d2235     # bg-dim
+bg_hover      #dfd5cf    #2b3045     # bg-inactive
+fg            #000000    #ffffff     # fg-main
+fg_dim        #595959    #989898     # fg-dim
+border        #9f9690    #61647a     # border
+# Akzent = Linkfarbe (fg-link); Text darauf in der Hintergrundfarbe
+accent        #3546c2    #79a8ff     # blue-warmer
+accent_fg     #ffffff    #0d0e1c
+accent_text   #0031a9    #2fafff     # blue
+urgent        #a60000    #ff5f59     # red / err
+warning       #894000    #fec43f     # yellow-warmer
+success       #006300    #44bc44     # green
+# Tray-Hintergrund: mittlerer Ton, damit helle und dunkle Symbole lesbar sind
+tray_bg       #9f9690    #61647a     # border
+# Terminal (foot)
+term_bg       #fbf7f0    #0d0e1c     # bg-main
+term_alpha    0.92       0.90
+term_fg       #000000    #ffffff     # fg-main
+# ANSI-Farben: fg-term-* (so färbt Emacs ansi-color/term)
+c0            #000000    #000000     # fg-term-black
+c1            #a60000    #ff5f59     # fg-term-red
+c2            #006300    #44bc44     # fg-term-green
+c3            #6d5000    #d0bc00     # fg-term-yellow
+c4            #0031a9    #2fafff     # fg-term-blue
+c5            #721045    #feacd0     # fg-term-magenta
+c6            #00598b    #00d3d0     # fg-term-cyan
+c7            #a6a6a6    #a6a6a6     # fg-term-white
+c8            #595959    #595959     # fg-term-black-bright
+c9            #972500    #ff6b55     # fg-term-red-bright
+c10           #00603f    #11c777     # fg-term-green-bright
+c11           #894000    #fec43f     # fg-term-yellow-bright
+c12           #3546c2    #79a8ff     # fg-term-blue-bright
+c13           #531ab6    #b6a0ff     # fg-term-magenta-bright
+c14           #005f5f    #6ae4b9     # fg-term-cyan-bright
+c15           #ffffff    #ffffff     # fg-term-white-bright

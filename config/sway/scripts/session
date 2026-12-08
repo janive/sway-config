@@ -1,0 +1,80 @@
+#!/bin/sh
+# Startet die Sway-Sitzung mit den passenden Umgebungsvariablen.
+#
+# Wird von SDDM über /usr/local/share/wayland-sessions/sway.desktop
+# aufgerufen (install.sh --system) und später von greetd/tuigreet.
+# Variablen stehen bewusst HIER und nicht in ~/.config/environment.d,
+# damit die Plasma-Sitzung sie nicht sieht.
+#
+# Protokoll jedes Starts: ~/.local/state/sway-desktop/session.log
+# (das vorige bleibt als session.log.1 erhalten).
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/sway-desktop"
+mkdir -p "$state"
+[ -f "$state/session.log" ] && mv -f "$state/session.log" "$state/session.log.1"
+exec >"$state/session.log" 2>&1
+echo "== Sway-Sitzung gestartet: $(date '+%F %T')"
+
+# "sway:GNOME": Sway selbst und xdg-desktop-portal nehmen den ersten
+# Eintrag (sway-portals.conf). Der Zusatz GNOME sorgt dafür, dass
+# Electron/Chromium-Apps (Claude, Element, Signal, Code) den
+# GNOME-Schlüsselbund (libsecret) nutzen – bei unbekanntem Desktop
+# speichern sie Passwörter sonst unverschlüsselt ("basic").
+# Für dbus-aktivierte Dienste setzt die Sway-Config wieder nur "sway".
+export XDG_CURRENT_DESKTOP=sway:GNOME
+export XDG_SESSION_DESKTOP=sway
+export XDG_SESSION_TYPE=wayland
+
+# Qt: Wayland nativ, Aussehen über qt5ct/qt6ct (Adwaita-qt).
+# Das qt6ct-Plugin meldet sich auch unter dem Namen "qt5ct",
+# daher reicht ein Wert für Qt5 und Qt6.
+export QT_QPA_PLATFORM="wayland;xcb"
+export QT_QPA_PLATFORMTHEME=qt5ct
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+
+# SSH-Agent: Die Schlüssel liegen im gcr-Agenten des GNOME-Schlüsselbunds
+# (systemd-Socket gcr-ssh-agent). Ohne diese Zeile finden Terminals und
+# git in Sway keinen Agenten.
+if [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gcr/ssh" ]; then
+    export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gcr/ssh"
+fi
+
+# Java-GUIs
+export _JAVA_AWT_WM_NONREPARENTING=1
+
+# Electron-Apps laufen bewusst über XWayland (wie in der normalen
+# Sway-Sitzung). Nativ wäre: export ELECTRON_OZONE_PLATFORM_HINT=auto
+
+# Plasma setzt beim Login zwar color-scheme zurück, aber NICHT gtk-theme.
+# Daher Plasmas Wert hier merken und nach der Sway-Sitzung zurückschreiben,
+# damit GTK-Apps in Plasma nicht im Sway-Theme erscheinen.
+# (Nach dem Entfernen von Plasma kann dieser Block weg.)
+plasma_gtk="$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null)"
+case "$plasma_gtk" in
+    "'Adwaita'"|"'Adwaita-dark'"|"") ;;   # schon unser Wert (z. B. nach Absturz) – alten behalten
+    *) printf '%s\n' "$plasma_gtk" > "$state/plasma-gtk-theme"
+       gsettings get org.gnome.desktop.interface icon-theme > "$state/plasma-icon-theme" 2>/dev/null ;;
+esac
+
+# Monitorwahl der letzten Sitzung vergessen: beim Login gelten die Standardprofile
+rm -f "$state/kanshi/current"
+
+env | grep -E '^(XDG_|QT_|WAYLAND|DBUS)' | sort
+echo "== starte sway"
+sway "$@"
+status=$?
+echo "== sway beendet mit Status $status: $(date '+%F %T')"
+
+# Nur wenn Plasma noch installiert ist (distributionsunabhängig geprüft)
+if [ -r "$state/plasma-gtk-theme" ] && [ -x /usr/bin/startplasma-wayland ]; then
+    gsettings set org.gnome.desktop.interface gtk-theme "$(tr -d "'" < "$state/plasma-gtk-theme")"
+    if [ -r "$state/plasma-icon-theme" ]; then
+        gsettings set org.gnome.desktop.interface icon-theme "$(tr -d "'" < "$state/plasma-icon-theme")"
+    fi
+fi
+
+# Aufräumen, damit Plasma beim nächsten Login nichts davon erbt
+systemctl --user unset-environment QT_QPA_PLATFORMTHEME QT_QPA_PLATFORM \
+    QT_WAYLAND_DISABLE_WINDOWDECORATION \
+    SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP 2>/dev/null
+exit $status

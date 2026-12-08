@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Erzeugt alle farbabhängigen Config-Dateien aus der Palette.
+#
+#   theme-gen light|dark
+#
+# Quelle:  <repo>/colors/<scheme>.palette   (scheme aus ~/.config/sway-desktop/scheme,
+#                                            Standard: adwaita)
+# Vorlagen: <repo>/templates/*.in          ({{name}} wird ersetzt)
+# Ziel:    ${XDG_STATE_HOME:-~/.local/state}/sway-desktop/theme/<vorlage ohne .in>
+#
+# Die Programme lesen die Ziel-Dateien über Symlinks/Includes (siehe install.sh).
+set -euo pipefail
+
+mode="${1:-}"
+[[ "$mode" == light || "$mode" == dark ]] || { echo "Aufruf: $0 light|dark" >&2; exit 2; }
+
+# Repo-Wurzel: dieses Skript liegt in <repo>/config/sway/scripts/
+repo="$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)"
+scheme="adwaita"
+if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/sway-desktop/scheme" ]]; then
+    scheme="$(tr -d '[:space:]' < "${XDG_CONFIG_HOME:-$HOME/.config}/sway-desktop/scheme")"
+fi
+palette="$repo/colors/$scheme.palette"
+[[ -r "$palette" ]] || { echo "Palette fehlt: $palette" >&2; exit 1; }
+
+# Ziel: Standard ist der Zustandsordner; SD_THEME_OUT=<dir> schreibt woandershin
+# (install.sh --system nutzt das für das Stylesheet des Anmeldebildschirms).
+out="${SD_THEME_OUT:-${XDG_STATE_HOME:-$HOME/.local/state}/sway-desktop/theme}"
+mkdir -p "$out"
+
+# Farbspalte wählen: 2 = hell, 3 = dunkel
+col=2; [[ "$mode" == dark ]] && col=3
+
+# sed-Skript aus Palette + abgeleiteten Werten bauen
+sedfile="$(mktemp)"
+trap 'rm -f "$sedfile"' EXIT
+awk -v c="$col" '!/^[[:space:]]*(#|$)/ { v=$c; n=$1; print "s|{{" n "}}|" v "|g";
+                  sub(/^#/, "", v); print "s|{{" n "_hex}}|" v "|g" }' "$palette" > "$sedfile"
+if [[ "$mode" == dark ]]; then
+    gtk_theme=Adwaita-dark; qt_style=Adwaita-Dark; color_scheme=prefer-dark;  icon_theme=breeze-dark
+else
+    gtk_theme=Adwaita;      qt_style=Adwaita;      color_scheme=prefer-light; icon_theme=breeze
+fi
+{
+    echo "s|{{mode}}|$mode|g"
+    echo "s|{{gtk_theme}}|$gtk_theme|g"
+    echo "s|{{qt_style}}|$qt_style|g"
+    echo "s|{{color_scheme}}|$color_scheme|g"
+    echo "s|{{icon_theme}}|$icon_theme|g"
+} >> "$sedfile"
+
+for tpl in "$repo"/templates/*.in; do
+    name="$(basename "$tpl" .in)"
+    sed -f "$sedfile" "$tpl" > "$out/$name.tmp"
+    if grep -q '{{[a-z0-9_]*}}' "$out/$name.tmp"; then
+        echo "Warnung: unbekannte Platzhalter in $name:" >&2
+        grep -o '{{[a-z0-9_]*}}' "$out/$name.tmp" | sort -u >&2
+    fi
+    mv "$out/$name.tmp" "$out/$name"
+done
+
+# Hintergrundbild (config/sway/wallpaper) statt Farbe, falls vorhanden.
+# Die Palettenfarbe bleibt als Füllfarbe für Ränder (fit/center).
+wpconf="$repo/config/sway/wallpaper"
+if [[ -r "$wpconf" ]]; then
+    read -r wp wpmode < <(grep -v '^[[:space:]]*\(#\|$\)' "$wpconf" | head -n1) || true
+    wp="${wp/#\~/$HOME}"
+    if [[ -n "${wp:-}" && -r "$wp" ]]; then
+        fill="$(awk -v c="$col" '$1 == "bg_hover" { print $c }' "$palette")"
+        printf '# Erzeugt von theme-gen (%s) aus config/sway/wallpaper\noutput * bg "%s" %s %s\n' \
+            "$mode" "$wp" "${wpmode:-fill}" "$fill" > "$out/sway-background"
+    elif [[ -n "${wp:-}" ]]; then
+        echo "Warnung: Hintergrundbild nicht lesbar: $wp – nehme Farbe" >&2
+    fi
+fi
+
+# Sperrbildschirm: weichgezeichnete, abgedunkelte Kopie des Hintergrundbilds.
+# Wird nur neu gerechnet, wenn sich das Bild (Pfad/Änderungszeit) ändert.
+if [[ -n "${wp:-}" && -r "$wp" ]] && command -v magick >/dev/null; then
+    lockdir="${XDG_CACHE_HOME:-$HOME/.cache}/sway-desktop"
+    lockimg="$lockdir/lock-blur.jpg"
+    key="$wp $(stat -c %Y "$wp")"
+    mkdir -p "$lockdir"
+    if [[ ! -s "$lockimg" || "$(cat "$lockdir/lock-blur.src" 2>/dev/null)" != "$key" ]]; then
+        # verkleinern → weichzeichnen → vergrößern ist viel schneller als
+        # direkt auf 4K zu blurren; 30 % abdunkeln für den Kreis
+        if magick "$wp" -resize 25% -blur 0x10 -resize 400% \
+                -fill black -colorize 30% -quality 90 "$lockimg.tmp.jpg"; then
+            mv "$lockimg.tmp.jpg" "$lockimg"
+            printf '%s\n' "$key" > "$lockdir/lock-blur.src"
+        fi
+    fi
+    if [[ -s "$lockimg" ]]; then
+        printf 'image=%s\nscaling=fill\n' "$lockimg" >> "$out/swaylock-config"
+    fi
+fi
+
+echo "$mode" > "$out/.mode"

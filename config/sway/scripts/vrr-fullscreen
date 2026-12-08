@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# VRR (FreeSync/adaptive_sync) nur, solange ein Spiel im Vollbild sichtbar ist.
+#
+# Sway kennt VRR nur je Monitor, nicht je Fenster. Dauerhaft an flimmern
+# manche Monitore (VA-Panels) auf dem ruhenden Desktop. Dieses Skript hört
+# auf Sway-Ereignisse und schaltet adaptive_sync je Monitor ein, sobald dort
+# ein Spiel im Vollbild sichtbar ist, und wieder aus, wenn nicht.
+#
+#   vrr-fullscreen           als Dienst (exec in hosts/<pc>/sway.d/)
+#   vrr-fullscreen --once    nur einmal prüfen und schalten
+#
+# Was als Spiel zählt: app_id bzw. X11-Klasse passt auf VRR_GAMES
+# (erweiterter regulärer Ausdruck, jq-Syntax). Vorgabe: Steam-Spiele,
+# gamescope, Windows-Programme über Wine/Proton.
+#   Eigene Liste z. B. in der sway.d-Datei:
+#   exec env VRR_GAMES='^(steam_app_.*|gamescope|minecraft.*)$' ~/.config/sway/scripts/vrr-fullscreen
+#
+# Log: ~/.local/state/sway-desktop/vrr.log
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+games="${VRR_GAMES:-^(steam_app_.*|gamescope|.*\\.exe)$}"
+log="$SD_STATE/vrr.log"
+mkdir -p "$SD_STATE"
+
+# Gewünschter Zustand je Monitor: "<name> on|off"
+want() {
+    swaymsg -t get_tree -r | jq -r --arg re "$games" '
+        .nodes[] | select(.type == "output" and .name != "__i3")
+        | .name as $out
+        | [ .. | objects
+            | select((.type == "con" or .type == "floating_con")
+                     and (.fullscreen_mode // 0) > 0 and .visible == true)
+            | (.app_id // .window_properties.class // "")
+            | test($re; "i") ]
+        | "\($out) \(if any then "on" else "off" end)"'
+}
+
+apply() {
+    local -A have=()
+    local name state
+    while read -r name state; do
+        have[$name]="$state"
+    done < <(swaymsg -t get_outputs -r | jq -r '.[] | "\(.name) \(if .adaptive_sync_status == "enabled" then "on" else "off" end)"')
+
+    while read -r name state; do
+        [[ "${have[$name]:-}" == "$state" ]] && continue
+        if swaymsg output "$name" adaptive_sync "$state" >/dev/null 2>&1; then
+            echo "$(date '+%F %T') $name adaptive_sync $state" >> "$log"
+        fi
+    done < <(want)
+}
+
+if [[ "${1:-}" == --once ]]; then
+    apply
+    exit 0
+fi
+
+# Nur eine Instanz (Sperre wird an swaymsg nicht vererbt)
+exec 9> "$SD_STATE/vrr-fullscreen.lock"
+flock -n 9 || exit 0
+
+apply
+# Fenster (Vollbild an/aus, Fokus, neu, zu), Arbeitsflächenwechsel und
+# Monitoränderungen (z. B. nach "swaymsg reload" oder einem kanshi-Profil)
+swaymsg -t subscribe -m -r '["window","workspace","output"]' 9>&- |
+while read -r ev; do
+    case "$(jq -r '.change' <<< "$ev")" in
+        title|mark|urgent) continue ;;
+    esac
+    apply
+done

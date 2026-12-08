@@ -1,0 +1,14 @@
+# Paketquellen von openSUSE Tumbleweed regelmäßig aktualisieren, damit das
+# Update-Modul in Waybar (scripts/updates-check) aktuelle Zahlen zeigt.
+# Gegenstück zu APT::Periodic unter Debian. Installiert nichts.
+# Eingerichtet von ~/git/sway/install.sh --system.
+[Unit]
+Description=zypper refresh (Paketquellen aktualisieren)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/zypper --non-interactive --quiet refresh
+Nice=10
+IOSchedulingClass=idle

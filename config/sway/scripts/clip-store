@@ -1,0 +1,19 @@
+#!/bin/sh
+# Zwischenablage → Verlauf (cliphist), aber OHNE Passwörter.
+# Aufruf durch: wl-paste --type text --watch clip-store   (90-autostart.conf)
+#
+# Passwortmanager (KeePassXC, auch Browser-Erweiterungen) kennzeichnen kopierte
+# Passwörter mit dem Datentyp "x-kde-passwordManagerHint". Daran erkennt
+#  1. wl-paste solche Einträge und setzt CLIPBOARD_STATE=sensitive,
+#     was cliphist schon selbst überspringt;
+#  2. dieses Skript prüft das Kennzeichen zusätzlich selbst – falls eine
+#     Anwendung es anders setzt oder sich ein Programm künftig anders verhält.
+# Ohne diese Prüfung bliebe ein Passwort dauerhaft in ~/.cache/cliphist/db,
+# auch wenn KeePassXC die Zwischenablage nach ein paar Sekunden leert.
+
+[ "${CLIPBOARD_STATE:-}" = sensitive ] && exit 0
+if wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; then
+    exit 0
+fi
+# Alles andere (auch CLIPBOARD_STATE=clear/nil) wie bisher an cliphist geben
+exec cliphist store

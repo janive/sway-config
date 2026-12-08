@@ -1,0 +1,10 @@
+# Erzeugt von theme-gen ({{mode}}) – Qt-Aussehen nur in der Sway-Sitzung
+# (QT_QPA_PLATFORMTHEME=qt5ct wird in scripts/session gesetzt).
+[Appearance]
+custom_palette=false
+icon_theme={{icon_theme}}
+standard_dialogs=default
+style={{qt_style}}
+
+[Interface]
+activate_item_on_single_click=1

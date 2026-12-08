@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Ungelesene Mails im Posteingang für Waybar (custom/mail).
+#
+# Ausgabe: JSON für Waybar. Ohne ungelesene Mails ist der Text leer → Modul
+# unsichtbar.
+#
+# Gezählt wird direkt im Maildir (~/Mail/mailbox/INBOX): alle Mails ohne die
+# Flags S (gelesen) und T (gelöscht). Das braucht weder Emacs noch mu und
+# entspricht dem mu4e-Lesezeichen „Posteingang ungelesen“. Der Tooltip zeigt
+# die neuesten ungelesenen Mails (Absender, Betreff) über „mu find“. Klappt
+# das nicht, steht dort nur die Anzahl.
+#
+# Eingerichtet wird die Mail in ~/git/emacs_config (EMAIL.org). Fehlt das
+# Maildir, bleibt das Modul unsichtbar.
+#
+# Waybar ruft das alle 10 s auf. Nach jedem Mailabgleich meldet sich
+# ~/.local/bin/mail-abgleich zusätzlich per Signal 10 (pkill -RTMIN+10).
+set -uo pipefail
+
+# ===================== Konfiguration =====================
+INBOX="$HOME/Mail/mailbox/INBOX"
+MU_QUERY='maildir:/mailbox/INBOX AND flag:unread AND NOT flag:trashed'
+MAX_TIP=8          # so viele Mails im Tooltip
+# =========================================================
+
+leer() { printf '{"text":"","tooltip":"%s","class":"none"}\n' "$1"; exit 0; }
+
+[[ -d "$INBOX" ]] || leer "Kein Maildir"
+
+# Maildir: neue Mails liegen in new/ (noch ohne Flags), gelesene tragen S
+# hinter ":2,", gelöschte T.
+n=$(find "$INBOX/new" "$INBOX/cur" -type f ! -name '*:2,*S*' ! -name '*:2,*T*' 2>/dev/null | wc -l)
+(( n > 0 )) || leer "Keine ungelesenen Mails"
+
+# Tooltip: neueste ungelesene Mails. jq maskiert für JSON und Pango-Markup
+# (Waybar wertet Tooltips als Markup aus, & und < müssen maskiert sein).
+liste="$(timeout 3 mu find --format=json --sortfield=date --reverse \
+            --maxnum="$MAX_TIP" "$MU_QUERY" 2>/dev/null \
+         | jq -r '.[] | [ (.":date-unix" | strflocaltime("%d.%m. %H:%M")),
+                          ((.":from"[0] | .":name" // .":email") // "?"),
+                          (.":subject" // "(kein Betreff)") ]
+                      | "\(.[0])  \(.[1][0:30]): \(.[2][0:60])"' 2>/dev/null)"
+
+kopf="$n ungelesen im Posteingang"
+fuss="Klick: in mu4e öffnen · Rechtsklick: jetzt abgleichen"
+if [[ -n "$liste" ]]; then
+    tip="$kopf"$'\n\n'"$liste"
+    (( n > MAX_TIP )) && tip+=$'\n'"… und $(( n - MAX_TIP )) weitere"
+else
+    tip="$kopf"
+fi
+tip+=$'\n\n'"$fuss"
+
+jq -cn --arg n "$n" --arg tip "$tip" '{
+    text: (" " + $n),
+    tooltip: ($tip | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")),
+    class: "unread"
+}'

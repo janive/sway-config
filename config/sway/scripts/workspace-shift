@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Aktives Fenster auf den vorigen/nächsten Arbeitsbereich dieses Monitors
+# schieben – gibt es dort keinen mehr, wird ein neuer angelegt. Fokus geht mit.
+#
+#   workspace-shift next   nächster Arbeitsbereich (oder neuer dahinter)
+#   workspace-shift prev   voriger Arbeitsbereich (oder neuer davor, min. 1)
+#
+# Neue Arbeitsbereiche bekommen die kleinste freie Nummer in der jeweiligen
+# Richtung; Nummern, die auf einem anderen Monitor liegen, werden übersprungen.
+set -euo pipefail
+
+dir="${1:-next}"
+case "$dir" in
+    next|prev) ;;
+    *) echo "Aufruf: ${0##*/} next|prev" >&2; exit 2 ;;
+esac
+
+ws_json="$(swaymsg -t get_workspaces)"
+
+target="$(jq -r --arg dir "$dir" '
+    (map(select(.focused)) | first) as $cur
+    | if $cur == null or $cur.num < 0 then "named" else
+        [ .[] | select(.output == $cur.output and .num >= 0) | .num ] as $here
+        | [ .[] | .num ] as $used
+        | if $dir == "next" then
+            ([ $here[] | select(. > $cur.num) ] | min)
+            // first(range($cur.num + 1; infinite) | select(. as $n | $used | index($n) | not))
+          else
+            ([ $here[] | select(. < $cur.num) ] | max)
+            // ([ range(1; $cur.num) | select(. as $n | $used | index($n) | not) ] | max)
+          end
+      end
+    | values' <<<"$ws_json")"
+
+# Schon ganz vorn (Nr. 1 o. Ä.): nichts tun
+[[ -n "$target" ]] || exit 0
+
+if [[ "$target" == named ]]; then
+    # Unnummerierter Arbeitsbereich: eingebautes Verhalten
+    swaymsg "move container to workspace ${dir}_on_output; workspace ${dir}_on_output" >/dev/null
+    exit 0
+fi
+
+swaymsg "move container to workspace number $target; workspace number $target" >/dev/null

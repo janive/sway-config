@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# SSH-Menü: Host aus ~/.ssh/config wählen → SSH-Sitzung in foot.
+# Nachbau des Rofi-Menüs aus ~/git/dotfiles/rofi/.config/rofi/ssh-menu.
+#
+#   menu-ssh          Tastenkürzel Super+Shift+S
+#
+# Angezeigt werden alle Host-Aliase ohne Platzhalter (*, ?, !) mit ihrem
+# HostName; Aliase mit der Endung -yk werden als „YubiKey“ markiert.
+# Das Terminalfenster heißt "ssh:<host>" (auch im Fenstermenü Super+Shift+W).
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# ===================== Konfiguration =====================
+SSH_CONFIG="$HOME/.ssh/config"
+# Terminal: der ssh-Befehl wird angehängt, %h = Host
+TERMINAL_CMD="foot --title=ssh:%h --app-id=ssh"
+# =========================================================
+
+# SSH-Agent: Schlüssel liegen im gcr-Agenten (GNOME-Schlüsselbund).
+# scripts/session setzt das für die ganze Sitzung; hier als Rückfall.
+if [[ -z "${SSH_AUTH_SOCK:-}" && -S "${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh" ]]; then
+    export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh"
+fi
+
+[[ -r "$SSH_CONFIG" ]] || { notify -u critical "SSH" "$SSH_CONFIG nicht lesbar"; exit 1; }
+
+# Host-Blöcke lesen: je Alias eine Zeile „Alias<Tab>HostName“
+pairs="$(awk '
+    function flush(   i) {
+        for (i = 1; i <= n; i++) print alias[i] "\t" (hn == "" ? alias[i] : hn)
+        n = 0; hn = ""
+    }
+    tolower($1) == "host" {
+        flush()
+        for (i = 2; i <= NF; i++)
+            if ($i !~ /[*?!]/) alias[++n] = $i
+        next
+    }
+    tolower($1) == "hostname" && n > 0 { hn = $2 }
+    END { flush() }
+' "$SSH_CONFIG")"
+
+[[ -n "$pairs" ]] || { notify "SSH" "Keine Hosts in $SSH_CONFIG"; exit 0; }
+
+# Spalten: Alias | HostName | Hinweis – Breiten aus den längsten Einträgen,
+# angezeigt in Festbreitenschrift (dmenu_mono), damit alles untereinander steht.
+list="$(awk -F'\t' '
+    { a[NR] = $1; h[NR] = $2
+      if (length($1) > wa) wa = length($1); if (length($2) > wh) wh = length($2) }
+    END { for (i = 1; i <= NR; i++)
+            printf "%-*s   %-*s   %s\n", wa, a[i], wh, h[i], (a[i] ~ /-yk$/ ? "YubiKey" : "") }
+' <<<"$pairs" | sed 's/[[:space:]]*$//')"
+
+sel="$(printf '%s\n' "$list" | dmenu_mono 'ssh › ')" || exit 0
+host="${sel%% *}"
+# nur einfache Hostnamen zulassen
+[[ "$host" =~ ^[A-Za-z0-9._-]+$ ]] || exit 0
+
+# Terminal vom Menü lösen
+read -r -a cmd <<<"${TERMINAL_CMD//%h/$host}"
+setsid -f "${cmd[@]}" ssh "$host" >/dev/null 2>&1 </dev/null

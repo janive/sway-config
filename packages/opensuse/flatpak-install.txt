@@ -1,0 +1,8 @@
+# Flatpaks von Flathub für openSUSE Tumbleweed – Programme, die es dort nicht
+# (oder nur veraltet) als Paket gibt. Installiert von install-packages.sh.
+# Unter Debian kommen Signal und Element aus deren eigenen apt-Repos.
+#
+# Signal: network:im:signal im Build Service hinkt weit hinterher (8.5
+# statt 8.36, Stand 22.11.2026), deshalb Flathub.
+org.signal.Signal
+im.riot.Riot
