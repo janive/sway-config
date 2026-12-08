@@ -41,7 +41,7 @@ Mod-Taste ist `Super`. Richtungen: `h j k l` oder Pfeiltasten.
 `Super+R`                  Modus „Größe“: Richtungen, Enter/Esc beendet
 `Super+Shift+C`            Sway-Config neu laden
 
-## Arbeitsbereiche  (1:web · 2:emacs · 9:chat, Rest frei)
+## Arbeitsbereiche  (1:web · 2:emacs · 9:chat · 10:music, Rest frei)
 
 (Emacs-Kürzel nur mit dem Emacs-Modul, siehe local.conf)
 

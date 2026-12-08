@@ -13,6 +13,7 @@
     "modules-left": ["cpu", "memory", "temperature", "disk"],
     "modules-center": [],
     "modules-right": [
+        "group/spotify",
         "custom/mail", "custom/updates",
         "network", "bluetooth", "pulseaudio", "backlight", "battery",
         "power-profiles-daemon",
@@ -106,6 +107,43 @@
             "balanced": "",
             "power-saver": ""
         }
+    },
+
+    // Spotify: Titel (eingebautes mpris-Modul) und Knöpfe ⏮ ⏯ ⏭. Läuft
+    // Spotify nicht, blendet sich alles aus (Knöpfe: scripts/waybar-spotify).
+    "group/spotify": {
+        "orientation": "horizontal",
+        "modules": ["mpris", "custom/spotify-prev", "custom/spotify-play", "custom/spotify-next"]
+    },
+    "mpris": {
+        "player": "spotify",
+        "format": "\uf001 {artist} – {title}",
+        "format-paused": "\uf001 {artist} – {title}",
+        "artist-len": 25,
+        "title-len": 40,
+        "ellipsis": "…",
+        "tooltip-format": "{title}\n{artist}\n{album}\n{position} / {length}\n\nKlick: Spotify öffnen · Mausrad: Titel wechseln",
+        "on-click": "~/.config/sway/scripts/run-or-raise '^spotify$' spotify",
+        "on-scroll-up": "playerctl -p spotify previous",
+        "on-scroll-down": "playerctl -p spotify next"
+    },
+    "custom/spotify-prev": {
+        "exec": "~/.config/sway/scripts/waybar-spotify prev",
+        "return-type": "json",
+        "restart-interval": 5,
+        "on-click": "playerctl -p spotify previous"
+    },
+    "custom/spotify-play": {
+        "exec": "~/.config/sway/scripts/waybar-spotify play",
+        "return-type": "json",
+        "restart-interval": 5,
+        "on-click": "playerctl -p spotify play-pause"
+    },
+    "custom/spotify-next": {
+        "exec": "~/.config/sway/scripts/waybar-spotify next",
+        "return-type": "json",
+        "restart-interval": 5,
+        "on-click": "playerctl -p spotify next"
     },
 
     "idle_inhibitor": {

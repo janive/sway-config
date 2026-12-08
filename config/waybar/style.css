@@ -50,7 +50,7 @@ tooltip label { color: @fg; }
 #network, #bluetooth, #pulseaudio, #backlight, #battery,
 #power-profiles-daemon,
 #custom-theme, #custom-monitor, #custom-power, #custom-updates, #custom-mail, #custom-marks,
-#idle_inhibitor {
+#idle_inhibitor, #mpris {
     padding: 0 8px;
 }
 
@@ -75,6 +75,19 @@ tooltip label { color: @fg; }
 
 /* Ungelesene Mails: ebenfalls Akzentfarbe (ohne ungelesene ausgeblendet) */
 #custom-mail.unread { color: @accent_text; font-weight: bold; }
+
+/* Spotify: Titel, pausiert gedimmt; Knöpfe wie die Text-Buttons, nur kompakter */
+#mpris.paused { opacity: 0.6; }
+#custom-spotify-prev, #custom-spotify-play, #custom-spotify-next {
+    padding: 0 6px;
+    margin: 3px 1px;
+    border-radius: 4px;
+}
+#custom-spotify-prev:hover, #custom-spotify-play:hover, #custom-spotify-next:hover {
+    background: @accent;
+    color: @accent_fg;
+}
+#custom-spotify-next { margin-right: 6px; }
 
 /* Sperre ausgesetzt: deutlich in Warnfarbe, damit man es nicht vergisst */
 #idle_inhibitor.activated { color: @warning; }

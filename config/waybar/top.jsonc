@@ -14,7 +14,7 @@
 
     "sway/workspaces": {
         // Feste Arbeitsbereiche (config.d/35-workspaces.conf): Nummer + Symbol
-        // (Font Awesome 4.7: Globus, Stift, Sprechblasen), alle anderen nur Nummer.
+        // (Font Awesome 4.7: Globus, Stift, Sprechblasen, Musiknote), alle anderen nur Nummer.
         // Schlüssel = voller Sway-Name; neue feste Bereiche hier ergänzen.
         "disable-scroll": true,
         "all-outputs": false,
@@ -23,6 +23,7 @@
             "1:web": " ",
             "2:emacs": " ",
             "9:chat": " ",
+            "10:music": " ",
             "default": ""
         }
     },

@@ -396,13 +396,14 @@ Screenshots landen in =~/Bilder/Bildschirmfotos/= und in der Zwischenablage.
 
 * Feste Arbeitsbereiche
 
-=config.d/35-workspaces.conf= vergibt drei Arbeitsbereiche fest:
+=config.d/35-workspaces.conf= vergibt vier Arbeitsbereiche fest:
 
 | Arbeitsbereich | Programme (app_id)                       | Tasten                |
 |----------------+------------------------------------------+-----------------------|
 | 1:web          | Firefox (=firefox=)                      | Super+1, Super+I      |
 | 2:emacs        | Emacs (=emacs=, pgtk) – nur mit Emacs-Modul | Super+2, Super+O      |
 | 9:chat         | Element, Discord, Signal                 | Super+9, Super+C      |
+| 10:music       | Spotify (=spotify=)                      | Super+0               |
 
 - Die Nummer vorn hält die Sortierung; Tasten und Regeln benutzen
   =workspace number …=, treffen also auch einen schon vorhandenen
@@ -418,7 +419,7 @@ Screenshots landen in =~/Bilder/Bildschirmfotos/= und in der Zwischenablage.
 - Firefox und Emacs starten beim Login (=90-autostart.conf= bzw.
   =modules/emacs.conf=) und landen so gleich auf 1:web und 2:emacs.
 - Ohne Emacs-Modul heißt Arbeitsbereich 2 einfach „2“, Super+O ist frei.
-  Die Namen stehen als =$ws1=, =$ws2=, =$ws9= in =00-variables.conf= und
+  Die Namen stehen als =$ws1=, =$ws2=, =$ws9=, =$ws10= in =00-variables.conf= und
   lassen sich in =local.conf= ändern.
 - Keine feste Monitorbindung – Sway legt die Arbeitsbereiche dort an, wo
   gerade der Fokus ist.

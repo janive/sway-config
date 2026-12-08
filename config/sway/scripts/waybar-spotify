@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Steuerknöpfe für Spotify in Waybar (custom/spotify-prev, -play, -next).
+#
+# Aufruf: waybar-spotify prev|play|next
+#
+# Läuft dauerhaft: "playerctl --follow" meldet jede Änderung des Abspielstatus,
+# daraufhin gibt das Skript eine JSON-Zeile für Waybar aus. Läuft Spotify
+# nicht, ist der Text leer → Knopf unsichtbar. Den Titel zeigt das
+# eingebaute Waybar-Modul "mpris", das sich von selbst ausblendet.
+#
+# Symbole: Font Awesome 4.7 (wie in bottom.jsonc).
+set -uo pipefail
+
+PLAYER=spotify
+knopf="${1:-play}"
+
+ausgabe() {
+    local status="$1" text tip
+    if [[ -z "$status" || "$status" == "Stopped" && "$knopf" != play ]]; then
+        printf '{"text":"","class":"none"}\n'
+        return
+    fi
+    case "$knopf" in
+        prev) text=''; tip='Voriger Titel' ;;
+        next) text=''; tip='Nächster Titel' ;;
+        play)
+            if [[ "$status" == Playing ]]; then
+                text=''; tip='Pause'
+            else
+                text=''; tip='Abspielen'
+            fi ;;
+        *) printf '{"text":""}\n'; return ;;
+    esac
+    printf '{"text":"%s","tooltip":"%s","class":"%s"}\n' \
+        "$text" "$tip" "$(tr '[:upper:]' '[:lower:]' <<<"$status")"
+}
+
+# Erst einmal den aktuellen Stand (leer, falls Spotify nicht läuft) …
+ausgabe "$(playerctl -p "$PLAYER" status 2>/dev/null)"
+# … dann jede Änderung. Beendet sich Spotify, kommt eine leere Zeile.
+playerctl -p "$PLAYER" --follow status 2>/dev/null | while IFS= read -r status; do
+    ausgabe "$status"
+done
