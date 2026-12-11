@@ -650,7 +650,7 @@ Klicks:
 | Modul                | Linksklick                                           | Sonstiges                                             |
 |----------------------+------------------------------------------------------+-------------------------------------------------------|
 | CPU, RAM, Temperatur | btop im Terminal (=scripts/btop-launch=)               | Farben passend zu Hell/Dunkel, siehe dort             |
-| Speicher             | ncdu im Terminal, farbig, ab =~= (nur diese Partition) | Belegung nach Ordnern, =q= beendet                      |
+| Speicher             | ncdu ab =~= (=scripts/ncdu-launch=, nur diese Partition) | Farben passend zu Hell/Dunkel, =q= beendet              |
 | Mail (✉ Zahl)        | ungelesene Mails in mu4e (Emacs)                     | Rechtsklick: jetzt abgleichen, Tooltip: neueste Mails |
 | Updates (⟳ Zahl)    | Terminal: apt update, full-upgrade, flatpak update   | Rechtsklick: neu prüfen                               |
 | Netzwerk             | nm-connection-editor                                 |                                                       |
@@ -736,6 +736,7 @@ wiederhergestellt.
 | foot                      | laufende Fenster per OSC-Escape, neue über foot.ini | sofort            |
 | swaylock                  | erzeugte Config                                     | nächste Sperre    |
 | btop                      | erzeugtes Theme, =scripts/btop-launch=                | nächster Start    |
+| ncdu                      | =--color off= / =dark=, =scripts/ncdu-launch=             | nächster Start    |
 
 foot 1.21 kennt noch keine eingebaute Hell/Dunkel-Umschaltung (kommt erst mit
 neueren Versionen). =theme-switch= schreibt deshalb die Farb-Escape-Sequenzen
@@ -767,6 +768,23 @@ schreibt. Ein laufendes btop wechselt die Farben nicht mit, erst beim
 nächsten Start. Mitgelieferte btop-Themen statt der Palette:
 =BTOP_THEME_LIGHT=paper= bzw. =BTOP_THEME_DARK=nord= (Namen aus
 =/usr/share/btop/themes=, ohne =.theme=).
+
+** ncdu
+
+ncdu kennt keine Themes, nur drei Farbschemata. =scripts/ncdu-launch=
+(Klick auf den Speicher in Waybar) wählt je nach Modus:
+- hell: =--color off=, ncdu nimmt die Farben von foot
+- dunkel: =--color dark=, Farben für dunklen Terminal-Hintergrund
+
+=dark-bg= setzt einen eigenen schwarzen Hintergrund und ist darum immer
+dunkel. Aufruf wie bei btop, danach ncdu-Optionen und Pfad:
+
+#+begin_src sh
+~/.config/sway/scripts/ncdu-launch -x ~        # folgt dem Desktop-Modus
+~/.config/sway/scripts/ncdu-launch dark /var   # Modus erzwingen
+#+end_src
+
+Andere Schemata: =NCDU_COLOR_LIGHT= bzw. =NCDU_COLOR_DARK= setzen.
 
 ** Einfluss auf Plasma (geprüft)
 

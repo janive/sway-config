@@ -46,7 +46,7 @@
         "interval": 60,
         "format": " {free}",
         "tooltip-format": "{path}: {used} von {total} belegt ({percentage_used}%)",
-        "on-click": "foot --title=ncdu -e ncdu --color dark-bg -x ~"
+        "on-click": "~/.config/sway/scripts/ncdu-launch -x ~"
     },
 
     "network": {

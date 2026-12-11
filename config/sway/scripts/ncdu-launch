@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ncdu im Terminal starten, passend zum hellen oder dunklen Modus.
+#
+#   ncdu-launch [light|dark|auto] [ncdu-Optionen …] [Pfad]
+#
+# auto (Vorgabe) nimmt den aktuellen Modus von theme-switch.
+#
+# ncdu hat keine Themes, nur drei Farbschemata (--color):
+#   off      keine eigenen Farben, nimmt die von foot   → hell
+#   dark     Farben für dunklen Terminal-Hintergrund    → dunkel
+#   dark-bg  wie dark, aber mit eigenem schwarzem Hintergrund
+#            (immer dunkel, darum hier nicht verwendet)
+# Überschreibbar per NCDU_COLOR_LIGHT / NCDU_COLOR_DARK.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+mode="${1:-auto}"
+case "$mode" in
+    light|dark) shift ;;
+    auto)       shift || true; mode="$("$SD_SCRIPTS/theme-switch" get)" ;;
+    *)          mode="$("$SD_SCRIPTS/theme-switch" get)" ;;   # direkt Optionen/Pfad
+esac
+
+if [[ "$mode" == dark ]]; then color="${NCDU_COLOR_DARK:-dark}"; else color="${NCDU_COLOR_LIGHT:-off}"; fi
+
+exec foot --title=ncdu -e ncdu --color "$color" "$@"
