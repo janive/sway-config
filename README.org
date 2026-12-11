@@ -649,7 +649,7 @@ Klicks:
 
 | Modul                | Linksklick                                           | Sonstiges                                             |
 |----------------------+------------------------------------------------------+-------------------------------------------------------|
-| CPU, RAM, Temperatur | btop im Terminal                                     |                                                       |
+| CPU, RAM, Temperatur | btop im Terminal (=scripts/btop-launch=)               | Farben passend zu Hell/Dunkel, siehe dort             |
 | Speicher             | ncdu im Terminal, farbig, ab =~= (nur diese Partition) | Belegung nach Ordnern, =q= beendet                      |
 | Mail (✉ Zahl)        | ungelesene Mails in mu4e (Emacs)                     | Rechtsklick: jetzt abgleichen, Tooltip: neueste Mails |
 | Updates (⟳ Zahl)    | Terminal: apt update, full-upgrade, flatpak update   | Rechtsklick: neu prüfen                               |
@@ -735,12 +735,38 @@ wiederhergestellt.
 | fuzzel                    | liest Farben beim Aufruf                            | nächster Aufruf   |
 | foot                      | laufende Fenster per OSC-Escape, neue über foot.ini | sofort            |
 | swaylock                  | erzeugte Config                                     | nächste Sperre    |
+| btop                      | erzeugtes Theme, =scripts/btop-launch=                | nächster Start    |
 
 foot 1.21 kennt noch keine eingebaute Hell/Dunkel-Umschaltung (kommt erst mit
 neueren Versionen). =theme-switch= schreibt deshalb die Farb-Escape-Sequenzen
 direkt auf die Terminals der laufenden foot-Fenster. Läuft dort gerade ein
 Vollbildprogramm (Emacs im Terminal, btop), kann es nach dem Umschalten
 einmal neu zeichnen müssen.
+
+** btop
+
+btop bekommt ein eigenes Theme aus der Palette (=templates/btop.theme.in=):
+Hintergrund und Schrift wie im Terminal, Rahmen in =border=, Auslastung
+grün → gelb → rot. Gestartet wird es über =scripts/btop-launch= (Klick auf
+CPU, RAM oder Temperatur in Waybar):
+
+#+begin_src sh
+~/.config/sway/scripts/btop-launch          # folgt dem Desktop-Modus
+~/.config/sway/scripts/btop-launch dark     # Modus erzwingen (light|dark)
+~/.config/sway/scripts/btop-launch dark -p 1   # weitere btop-Optionen
+#+end_src
+
+btop 1.3 kennt keinen Theme-Parameter. =btop-launch= legt das Theme deshalb
+als =~/.config/btop/themes/sway-desktop.theme= ab und setzt vor jedem Start
+in =~/.config/btop/btop.conf=:
+- =color_theme = "sway-desktop"=
+- =proc_gradient = False= (Prozessliste nicht nach unten abdunkeln)
+
+=btop.conf= selbst liegt nicht im Repo, weil btop sie beim Beenden neu
+schreibt. Ein laufendes btop wechselt die Farben nicht mit, erst beim
+nächsten Start. Mitgelieferte btop-Themen statt der Palette:
+=BTOP_THEME_LIGHT=paper= bzw. =BTOP_THEME_DARK=nord= (Namen aus
+=/usr/share/btop/themes=, ohne =.theme=).
 
 ** Einfluss auf Plasma (geprüft)
 

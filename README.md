@@ -5,7 +5,7 @@ mit Teilen für openSUSE Tumbleweed.
 
 Enthalten sind:
 - Sway-Config (aufgeteilt in `config.d/`) und Hilfsskripte
-- Waybar, foot, fuzzel, mako und swaylock
+- Waybar, foot, fuzzel, mako, swaylock und btop
 - Hell/Dunkel-Umschaltung mit erzeugten Farbvorlagen
 - kanshi-Monitorprofile
 - Paketlisten, Installationsskripte und die Anmeldung mit greetd/ReGreet
