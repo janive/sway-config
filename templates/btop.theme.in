@@ -1,0 +1,57 @@
+# Erzeugt von theme-gen ({{mode}}) – btop-Theme aus der Palette.
+# btop-launch kopiert die Datei nach ~/.config/btop/themes/sway-desktop.theme.
+# Verläufe (*_start/_mid/_end): unten → oben im Graphen bzw. wenig → viel.
+
+# Grundfarben
+theme[main_bg]="{{term_bg}}"
+theme[main_fg]="{{term_fg}}"
+theme[title]="{{fg}}"
+theme[hi_fg]="{{accent_text}}"
+theme[selected_bg]="{{accent}}"
+theme[selected_fg]="{{accent_fg}}"
+theme[inactive_fg]="{{fg_dim}}"
+theme[graph_text]="{{fg_dim}}"
+theme[meter_bg]="{{bg_hover}}"
+theme[proc_misc]="{{accent_text}}"
+
+# Rahmen der Bereiche und Trennlinien
+theme[cpu_box]="{{border}}"
+theme[mem_box]="{{border}}"
+theme[net_box]="{{border}}"
+theme[proc_box]="{{border}}"
+theme[div_line]="{{border}}"
+
+# Auslastung: grün → gelb → rot
+theme[temp_start]="{{success}}"
+theme[temp_mid]="{{warning}}"
+theme[temp_end]="{{urgent}}"
+theme[cpu_start]="{{success}}"
+theme[cpu_mid]="{{warning}}"
+theme[cpu_end]="{{urgent}}"
+theme[used_start]="{{success}}"
+theme[used_mid]="{{warning}}"
+theme[used_end]="{{urgent}}"
+
+# Speicher: je Art eine Farbe, ohne Verlauf
+theme[free_start]="{{success}}"
+theme[free_mid]="{{success}}"
+theme[free_end]="{{success}}"
+theme[cached_start]="{{accent_text}}"
+theme[cached_mid]="{{accent_text}}"
+theme[cached_end]="{{accent_text}}"
+theme[available_start]="{{c6}}"
+theme[available_mid]="{{c6}}"
+theme[available_end]="{{c6}}"
+
+# Netz: Empfang blau, Senden violett
+theme[download_start]="{{c4}}"
+theme[download_mid]="{{c12}}"
+theme[download_end]="{{c12}}"
+theme[upload_start]="{{c5}}"
+theme[upload_mid]="{{c13}}"
+theme[upload_end]="{{c13}}"
+
+# CPU-Anteil in der Prozessliste
+theme[process_start]="{{success}}"
+theme[process_mid]="{{warning}}"
+theme[process_end]="{{urgent}}"

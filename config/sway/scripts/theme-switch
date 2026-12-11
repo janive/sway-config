@@ -14,6 +14,7 @@
 #   - Waybar (live), mako (live), swayosd (Neustart), fuzzel (nächster Aufruf)
 #   - foot: laufende Fenster live per Escape-Sequenz, neue über foot.ini
 #   - swaylock (nächste Sperre)
+#   - btop (nächster Start über btop-launch)
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
