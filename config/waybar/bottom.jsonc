@@ -78,6 +78,8 @@
         "tooltip-format": "{desc}",
         "on-click": "~/.config/sway/scripts/scratch-toggle '^(org[.]pulseaudio[.]pavucontrol|pavucontrol)$' -- pavucontrol",
         "on-click-right": "~/.config/sway/scripts/osd volume mute-toggle",
+        // Touchpad weniger empfindlich; unter 1, damit eine Mausrad-Raste weiter einen Schritt macht
+        "smooth-scrolling-threshold": 0.9,
         "on-scroll-up": "~/.config/sway/scripts/osd volume raise",
         "on-scroll-down": "~/.config/sway/scripts/osd volume lower"
     },
@@ -85,6 +87,8 @@
         // Gerät setzt waybar-launch; ohne Hintergrundbeleuchtung (Desktop) entfällt das Modul
         "format": " {percent}%",
         "tooltip-format": "Helligkeit Laptop-Display",
+        // Touchpad weniger empfindlich; unter 1, damit eine Mausrad-Raste weiter einen Schritt macht
+        "smooth-scrolling-threshold": 0.9,
         "on-scroll-up": "~/.config/sway/scripts/osd brightness raise",
         "on-scroll-down": "~/.config/sway/scripts/osd brightness lower"
     },
