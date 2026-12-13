@@ -50,6 +50,7 @@ tooltip label { color: @fg; }
 #network, #bluetooth, #pulseaudio, #backlight, #battery,
 #power-profiles-daemon,
 #custom-theme, #custom-monitor, #custom-power, #custom-updates, #custom-mail, #custom-marks,
+#custom-weather,
 #idle_inhibitor, #mpris {
     padding: 0 8px;
 }
@@ -75,6 +76,9 @@ tooltip label { color: @fg; }
 
 /* Ungelesene Mails: ebenfalls Akzentfarbe (ohne ungelesene ausgeblendet) */
 #custom-mail.unread { color: @accent_text; font-weight: bold; }
+
+/* Wetter: alte Daten (Dienst nicht erreichbar) gedimmt */
+#custom-weather.stale { opacity: 0.6; }
 
 /* Spotify: Titel, pausiert gedimmt; Knöpfe wie die Text-Buttons, nur kompakter */
 #mpris.paused { opacity: 0.6; }

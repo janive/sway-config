@@ -5,7 +5,7 @@ mit Teilen für openSUSE Tumbleweed.
 
 Enthalten sind:
 - Sway-Config (aufgeteilt in `config.d/`) und Hilfsskripte
-- Waybar, foot, fuzzel, mako, swaylock, btop und ncdu
+- Waybar (mit Wetter, Ort nur in der privaten `local.conf`), foot, fuzzel, mako, swaylock, btop und ncdu
 - Hell/Dunkel-Umschaltung mit erzeugten Farbvorlagen; btop und ncdu starten
   über `btop-launch` bzw. `ncdu-launch` passend zum Modus
 - kanshi-Monitorprofile

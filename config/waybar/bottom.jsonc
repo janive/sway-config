@@ -15,6 +15,7 @@
     "modules-right": [
         "group/spotify",
         "custom/mail", "custom/updates",
+        "custom/weather",
         "network", "bluetooth", "pulseaudio", "backlight", "battery",
         "power-profiles-daemon",
         "idle_inhibitor",
@@ -167,6 +168,15 @@
         "signal": 10,
         "on-click": "~/.config/sway/scripts/mail-open",
         "on-click-right": "systemctl --user start --no-block mail-abgleich.service"
+    },
+    "custom/weather": {
+        // Wetter am Ort aus local.conf ($weather_lat/$weather_lon), Daten von
+        // Open-Meteo (ohne API-Schlüssel). Ohne Ort ausgeblendet.
+        "exec": "~/.config/sway/scripts/waybar-weather",
+        "return-type": "json",
+        "interval": 1800,
+        "signal": 11,
+        "on-click-right": "~/.config/sway/scripts/waybar-weather --refresh"
     },
     "custom/updates": {
         "exec": "~/.config/sway/scripts/updates-check",

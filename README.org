@@ -82,6 +82,7 @@ Vorhandene Configs (=~/.config/sway=, =waybar=, =foot=, =fuzzel= …) verschiebt
 | Pakete                 | =packages/=, z. B. Emacs oder Element auskommentieren                        |
 | Farben                 | =colors/*.palette= (siehe [[*Farbschema tauschen][Farbschema tauschen]])                         |
 | Mail in Waybar         | Maildir-Pfad oben in =scripts/mail-check= (ohne Maildir: unsichtbar)        |
+| Wetter in Waybar       | =local.conf=: =set $weather_lat …=, =$weather_lon=, =$weather_name= (ohne: unsichtbar) |
 
 - *local.conf* gehört nicht ins Repo. =install.sh= legt sie beim ersten Lauf
   aus =local.conf.example= an: mit Emacs-Modul, wenn Emacs installiert ist,
@@ -716,6 +717,36 @@ Ohne Updates ist es ausgeblendet.
   automatisch installierte Abhängigkeiten, die nichts mehr braucht – mit den
   zurückgehaltenen Paketen hat es nichts zu tun. Solange Plasma installiert
   ist, vorher in die Liste schauen.
+
+* Wetter
+
+Rechts in der unteren Leiste, links neben dem Netzwerk: Wettersymbol und
+aktuelle Temperatur (=scripts/waybar-weather=). Der Tooltip zeigt Zustand, gefühlte Temperatur,
+Luftfeuchte, Wind und Böen, Niederschlag, Bewölkung, Luftdruck, dazu heute
+und morgen (Tiefst-/Höchstwert, Niederschlag) und Sonnenauf- und -untergang.
+
+- Daten: [[https://open-meteo.com][Open-Meteo]] – ohne Registrierung und ohne
+  API-Schlüssel. Für Deutschland rechnet es mit den DWD-Modellen ICON-D2 und
+  ICON-EU.
+- Ort: steht nicht im Repo, sondern in =~/.config/sway-desktop/local.conf=:
+  #+begin_src conf
+  set $weather_lat  52.52
+  set $weather_lon  13.40
+  set $weather_name Berlin
+  #+end_src
+  Sway ignoriert diese Variablen, das Skript liest sie dort aus. Ohne
+  Koordinaten bleibt das Modul unsichtbar.
+- Aktualisiert wird alle 30 Minuten, per Rechtsklick sofort
+  (=waybar-weather --refresh=, Signal 11).
+- Die letzte Antwort liegt in =~/.cache/sway-desktop/weather.json=. Ist
+  Open-Meteo nicht erreichbar, gilt sie noch 3 Stunden (=MAX_AGE=), das Modul
+  ist dann gedimmt; danach blendet es sich aus.
+- Symbole: einfarbig, Weather Icons aus dem Symbols Nerd Font (U+E300 …),
+  nachts Mond statt Sonne. Tumbleweed: =nerdfonts-symbolsonly-fonts=. Debian
+  hat kein Paket dafür – „Symbols Nerd Font“ oder „… Mono“ muss in
+  =~/.local/share/fonts= liegen. Das Skript setzt den Font ausdrücklich per
+  Pango-Markup (Font Awesome würde sonst nicht passen) und vergrößert die
+  Symbole auf 150 % (=ICON_SIZE=, für die schmale Mono-Variante).
 
 * Hell/Dunkel
 

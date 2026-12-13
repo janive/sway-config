@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Aktuelles Wetter für Waybar (custom/weather): Symbol und Temperatur, im
+# Tooltip die Einzelheiten plus heute/morgen. Symbole einfarbig aus dem
+# Symbols Nerd Font (Weather Icons).
+#
+# Daten: Open-Meteo (https://open-meteo.com) – ohne Registrierung und ohne
+# API-Schlüssel. Für Deutschland rechnet es mit den DWD-Modellen ICON-D2/ICON-EU
+# (2 km bzw. 7 km Raster), passt also gut für Norddeutschland.
+#
+# Der Ort steht NICHT im Repo, sondern in ~/.config/sway-desktop/local.conf
+# (Vorlage: local.conf.example):
+#     set $weather_lat  52.52
+#     set $weather_lon  13.40
+#     set $weather_name Berlin
+# Sway selbst ignoriert diese Variablen. Ohne Koordinaten bleibt das Modul
+# unsichtbar.
+#
+# Waybar ruft das alle 30 min auf. Die letzte Antwort liegt in
+# ~/.cache/sway-desktop/weather.json; ist der Dienst nicht erreichbar, gilt
+# sie noch bis MAX_AGE weiter (mit Hinweis im Tooltip).
+#   waybar-weather --refresh   sofort neu laden (Rechtsklick auf das Modul)
+set -uo pipefail
+
+# ===================== Konfiguration =====================
+LOCAL_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/sway-desktop/local.conf"
+MAX_AGE=$(( 3 * 3600 ))   # so lange gilt die letzte Antwort, wenn offline
+SIGNAL=11                 # wie "signal" in waybar/bottom.jsonc
+# Symbole aus dem Symbols Nerd Font; die Mono-Variante hat kleinere Glyphen,
+# daher vergrößert. Mit "Symbols Nerd Font" allein ggf. auf 120% verkleinern.
+ICON_FONT="Symbols Nerd Font,Symbols Nerd Font Mono"
+ICON_SIZE="150%"
+# =========================================================
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/sway-desktop/weather.json"
+
+if [[ "${1:-}" == --refresh ]]; then
+    pkill -RTMIN+$SIGNAL -x waybar 2>/dev/null || true
+    exit 0
+fi
+
+leer() { jq -cn --arg tip "$1" '{text: "", tooltip: $tip, class: "none"}'; exit 0; }
+
+# "set $weather_xxx wert" aus local.conf lesen (Anführungszeichen entfernt)
+conf() {
+    sed -nE "s/^[[:space:]]*set[[:space:]]+\\\$weather_$1[[:space:]]+(.*[^[:space:]])[[:space:]]*\$/\\1/p" \
+        "$LOCAL_CONF" 2>/dev/null | tail -n 1 | sed -E 's/^"(.*)"$/\1/'
+}
+lat="$(conf lat)"; lon="$(conf lon)"; name="$(conf name)"
+num='^-?[0-9]+([.][0-9]+)?$'
+[[ "$lat" =~ $num && "$lon" =~ $num ]] \
+    || leer "Wetter: kein Ort eingestellt (\$weather_lat/\$weather_lon in local.conf)"
+
+url="https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon"
+url+="&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day"
+url+=",precipitation,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+url+="&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum"
+url+=",precipitation_probability_max,sunrise,sunset"
+url+="&timezone=auto&forecast_days=2"
+
+offline=0
+mkdir -p "$(dirname "$cache")"
+tmp="$(mktemp "$cache.XXXXXX")"
+if curl -fsS --max-time 15 "$url" -o "$tmp" 2>/dev/null && jq -e '.current.weather_code' "$tmp" >/dev/null 2>&1; then
+    mv -f "$tmp" "$cache"
+else
+    rm -f "$tmp"
+    offline=1
+    age=$(( $(date +%s) - $(stat -c %Y "$cache" 2>/dev/null || echo 0) ))
+    if [[ ! -e "$cache" ]] || (( age >= MAX_AGE )); then
+        leer "Wetter: keine Daten (offline?)"
+    fi
+fi
+
+jq -c --arg name "${name:-Wetter}" --argjson offline "$offline" \
+      --arg font "$ICON_FONT" --arg size "$ICON_SIZE" \
+      --arg stand "$(date -r "$cache" +%H:%M)" '
+    # WMO-Wettercode → [Tag-Symbol, Nacht-Symbol, Beschreibung]
+    # Symbole: Weather Icons im Symbols Nerd Font (nf-weather-*, U+E300…)
+    def wmo:
+        { "0":  ["\ue30d", "\ue38f", "Klar"],
+          "1":  ["\ue30c", "\ue379", "Überwiegend klar"],
+          "2":  ["\ue302", "\ue37e", "Teilweise bewölkt"],
+          "3":  ["\ue312", "\ue312", "Bedeckt"],
+          "45": ["\ue313", "\ue313", "Nebel"],
+          "48": ["\ue313", "\ue313", "Nebel mit Reif"],
+          "51": ["\ue31b", "\ue31b", "Leichter Nieselregen"],
+          "53": ["\ue31b", "\ue31b", "Nieselregen"],
+          "55": ["\ue31b", "\ue31b", "Starker Nieselregen"],
+          "56": ["\ue3ad", "\ue3ad", "Gefrierender Nieselregen"],
+          "57": ["\ue3ad", "\ue3ad", "Starker gefrierender Nieselregen"],
+          "61": ["\ue308", "\ue333", "Leichter Regen"],
+          "63": ["\ue318", "\ue318", "Regen"],
+          "65": ["\ue318", "\ue318", "Starker Regen"],
+          "66": ["\ue3ad", "\ue3ad", "Gefrierender Regen"],
+          "67": ["\ue3ad", "\ue3ad", "Starker gefrierender Regen"],
+          "71": ["\ue30a", "\ue335", "Leichter Schneefall"],
+          "73": ["\ue31a", "\ue31a", "Schneefall"],
+          "75": ["\ue31a", "\ue31a", "Starker Schneefall"],
+          "77": ["\ue31a", "\ue31a", "Schneegriesel"],
+          "80": ["\ue309", "\ue334", "Leichte Regenschauer"],
+          "81": ["\ue319", "\ue319", "Regenschauer"],
+          "82": ["\ue319", "\ue319", "Heftige Regenschauer"],
+          "85": ["\ue30a", "\ue335", "Schneeschauer"],
+          "86": ["\ue31a", "\ue31a", "Starke Schneeschauer"],
+          "95": ["\ue31d", "\ue31d", "Gewitter"],
+          "96": ["\ue31d", "\ue31d", "Gewitter mit Hagel"],
+          "99": ["\ue31d", "\ue31d", "Schweres Gewitter mit Hagel"]
+        }[tostring] // ["\ue350", "\ue350", "Wettercode \(.)"];
+    # Symbol ausdrücklich im Nerd Font (sonst greift Font Awesome bzw. ein
+    # anderer Font mit Zeichen im selben Bereich) und etwas größer
+    def sym: "<span font_family=\"\($font)\" size=\"\($size)\" rise=\"-1pt\">\(.)</span>";
+    # Zahl mit Dezimalkomma, n Nachkommastellen; "-0" vermeiden
+    def num(n): (. * pow(10; n) | round / pow(10; n)) as $x
+        | (if $x == 0 then 0 else $x end) as $x
+        | if n == 0 then ($x | tostring)
+          else ($x | tostring | if test("\\.") then . else . + "." end) as $s
+               | ($s | split(".")) as $p
+               | $p[0] + "," + ($p[1] + "0000")[0:n] end
+        | sub("^-"; "−");
+    def richtung: ["N","NO","O","SO","S","SW","W","NW"][((. + 22.5) / 45 | floor) % 8];
+    def uhr: .[11:16];
+    def tag($i; $label): .daily as $d
+        | ($d.weather_code[$i] | wmo) as $w
+        | "\($label): \($w[0] | sym) \($w[2]), \($d.temperature_2m_min[$i] | num(0)) bis \($d.temperature_2m_max[$i] | num(0)) °C"
+          + (if $d.precipitation_sum[$i] > 0
+             then ", \($d.precipitation_sum[$i] | num(1)) mm Niederschlag (\($d.precipitation_probability_max[$i]) %)"
+             else "" end);
+
+    .current as $c
+    | ($c.weather_code | wmo) as $w
+    | (if $c.is_day == 1 then $w[0] else $w[1] end) as $icon
+    | [ "<b>\($name): \($w[2])</b>",
+        "",
+        "Temperatur: \($c.temperature_2m | num(1)) °C (gefühlt \($c.apparent_temperature | num(1)) °C)",
+        "Luftfeuchte: \($c.relative_humidity_2m) %",
+        "Wind: \($c.wind_speed_10m | num(0)) km/h aus \($c.wind_direction_10m | richtung), Böen \($c.wind_gusts_10m | num(0)) km/h",
+        "Niederschlag: \($c.precipitation | num(1)) mm · Bewölkung: \($c.cloud_cover) %",
+        "Luftdruck: \($c.pressure_msl | num(0)) hPa",
+        "",
+        tag(0; "Heute"),
+        tag(1; "Morgen"),
+        "Sonne: \(.daily.sunrise[0] | uhr) – \(.daily.sunset[0] | uhr)",
+        "",
+        "Stand \($stand)" + (if $offline == 1 then " (Dienst nicht erreichbar)" else "" end)
+          + " · Open-Meteo (DWD ICON)",
+        "Rechtsklick: neu laden"
+      ] as $lines
+    | { text: "\($icon | sym) \($c.temperature_2m | num(0))°C",
+        tooltip: ($lines | join("\n") | gsub("&"; "&amp;")),
+        class: (if $offline == 1 then "stale" else "ok" end) }
+' "$cache" 2>/dev/null || leer "Wetter: Antwort nicht lesbar"
