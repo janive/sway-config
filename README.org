@@ -36,7 +36,7 @@ ohne Bedingungen frei verwendbar.
 | =config/xdg-desktop-portal/=     | =sway-portals.conf= (nur für Sway)                                |
 | =systemd/=                       | Timer für zeitgesteuertes Hell/Dunkel (nicht aktiviert)         |
 | =session/=                       | Sitzungseintrag „Sway“ für den Anmeldebildschirm                |
-| =system/=                        | greetd + nwg-hello bzw. ReGreet, zypper-Timer (=install.sh --system=) |
+| =system/=                        | greetd + nwg-hello bzw. ReGreet, apt-/zypper-Timer (=install.sh --system=) |
 
 ** Symlinks nach der Installation
 
@@ -279,7 +279,7 @@ noch *nicht getestet*.
 |----------------------+----------------------------------------+------------------------------------------------------------|
 | Paketliste           | =packages/apt-install.txt=             | =packages/opensuse/zypper-install.txt= (+ =flatpak-install.txt=) |
 | Rechnerliste         | =hosts/<rechner>/apt-install.txt=      | =hosts/<rechner>/zypper-install.txt=, =flatpak-install.txt= |
-| Updates (Waybar)     | =apt upgrade=, Listen per APT::Periodic | =zypper dup=, Listen per =zypper-refresh.timer=            |
+| Updates (Waybar)     | =apt upgrade=, Listen per =apt-daily.timer= | =zypper dup=, Listen per =zypper-refresh.timer=            |
 | OSD Lautstärke/Licht | swayosd                                | =scripts/osd= (wpctl/brightnessctl + mako-Balken)          |
 | Anmeldebildschirm    | greetd + nwg-hello (=_greetd=)         | greetd + ReGreet (=greeter=), =system/regreet/=            |
 | Schlüsselbund-PAM    | Debians =/etc/pam.d/greetd= reicht     | =system/greetd/pam-opensuse= → =/etc/pam.d/greetd=          |
@@ -725,7 +725,12 @@ Ohne Updates ist es ausgeblendet.
   - apt: wertet die vorhandenen Paketlisten aus, kein Root nötig. Aktuell hält
     sie der Systemtimer =apt-daily= (täglich, über =APT::Periodic= aus
     =unattended-upgrades=, das außerdem Sicherheitsupdates automatisch
-    einspielt).
+    einspielt). Debian lässt ihn bis zu 12 Stunden zufällig verzögern – bei
+    kurzen Sitzungen fällt der Lauf dann oft aus. =install.sh --system= legt
+    deshalb =system/apt/apt-daily.timer.conf= als
+    =/etc/systemd/system/apt-daily.timer.d/override.conf= ab: Lauf 10 Minuten
+    nach dem Booten, höchstens 1 Stunde Verzögerung. Prüfen mit
+    =systemctl list-timers apt-daily.timer=.
   - Flatpak: fragt Flathub höchstens alle 6 Stunden ab (=FLATPAK_MAX_AGE= oben
     im Skript), dazwischen gilt das zwischengespeicherte Ergebnis
     (=~/.cache/sway-desktop/flatpak-updates=, Uhrzeit im Tooltip). Rechtsklick

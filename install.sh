@@ -7,7 +7,8 @@
 #   ./install.sh --system   zusätzlich (sudo) den Sitzungseintrag anlegen und
 #                           den Anmeldebildschirm einrichten: greetd + nwg-hello
 #                           (Debian) bzw. greetd + ReGreet (Tumbleweed, dazu
-#                           PAM für den Schlüsselbund und zypper-refresh.timer)
+#                           PAM für den Schlüsselbund und zypper-refresh.timer;
+#                           Debian: Drop-in für apt-daily.timer)
 #   ./install.sh --system --greetd
 #                           zusätzlich den bisherigen Display-Manager (SDDM …)
 #                           ab- und greetd einschalten (wirkt beim nächsten Neustart)
@@ -285,6 +286,19 @@ if (( system && greeter_ok )); then
     done
 elif (( system )); then
     echo "== Anmeldebildschirm: greetd/$greeter nicht installiert – übersprungen"
+fi
+
+# --- Debian: apt-daily.timer auch bei kurzen Sitzungen laufen lassen (Update-Modul)
+if (( system )) && [[ $SD_DISTRO == debian ]]; then
+    echo "== apt-daily.timer: nach dem Booten, höchstens 1 h Verzögerung (sudo)"
+    dropin=/etc/systemd/system/apt-daily.timer.d/override.conf
+    if cmp -s "$repo/system/apt/apt-daily.timer.conf" "$dropin" 2>/dev/null; then
+        echo "  ok      $dropin"
+    else
+        sysinst "$repo/system/apt/apt-daily.timer.conf" "$dropin"
+        run sudo systemctl daemon-reload
+        run sudo systemctl restart apt-daily.timer
+    fi
 fi
 
 # --- Tumbleweed: Paketquellen regelmäßig aktualisieren (für das Update-Modul)
