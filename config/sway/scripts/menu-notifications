@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Historie der Benachrichtigungen (mako) im Menü, neueste zuerst.
+#
+#   menu-notifications   Auswahl → zum Fenster der App springen; läuft sie
+#                        nicht (oder nur im Tray), über ihren Desktop-Eintrag
+#                        starten bzw. hervorholen.
+#                        Oben zusätzlich: letzte wieder zeigen, Nicht stören.
+#
+# Die Historie ist mako-intern (nur RAM, ohne Uhrzeit, max-history in
+# templates/mako-config.in). Aktionen der Benachrichtigung selbst lassen sich
+# danach nicht mehr auslösen – die App hat sie da schon als geschlossen
+# gemeldet, daher der Sprung zur App.
+#
+# Tastenkürzel: Super+Alt+N, Waybar: Klick auf die Glocke.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+WB="$SD_SCRIPTS/waybar-notifications"
+RST="↺ Letzte wieder zeigen"
+if mako_dnd; then DND="🔔 Nicht stören ausschalten"; else DND="🔕 Nicht stören einschalten"; fi
+
+mapfile -t eintraege < <(mako_history 140)
+
+sel="$( { printf '%s\n' "$RST" "$DND"; printf '%s\n' "${eintraege[@]}" | cut -f3; } \
+        | dmenu 'Benachrichtigungen › ' --width 80)" || exit 0
+
+case "$sel" in
+    "")     exit 0 ;;
+    "$RST") exec "$WB" --restore ;;
+    "$DND") exec "$WB" --dnd ;;
+esac
+
+entry="" app=""
+for e in "${eintraege[@]}"; do
+    if [[ "${e#*$'\t'*$'\t'}" == "$sel" ]]; then
+        IFS=$'\t' read -r entry app _ <<<"$e"
+        break
+    fi
+done
+
+# Regex-Sonderzeichen maskieren
+re_quote() { sed 's/[][\\.^$*+?(){}|/]/\\&/g' <<<"$1"; }
+
+# Namen, unter denen das Fenster laufen kann: Desktop-Eintrag, dessen
+# StartupWMClass, App-Name
+namen=()
+[[ -n "$entry" ]] && namen+=("$entry")
+if [[ -n "$entry" ]]; then
+    for d in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share} \
+             /var/lib/flatpak/exports/share "$HOME/.local/share/flatpak/exports/share"; do
+        for dir in ${d//:/ }; do
+            f="$dir/applications/$entry.desktop"
+            [[ -r "$f" ]] || continue
+            wm="$(sed -n 's/^StartupWMClass=//p' "$f" | head -n1)"
+            [[ -n "$wm" ]] && namen+=("$wm")
+            break 2
+        done
+    done
+fi
+[[ -n "$app" ]] && namen+=("$app")
+(( ${#namen[@]} )) || exit 0
+
+re="(?i)^($(for n in "${namen[@]}"; do re_quote "$n"; done | paste -sd'|'))$"
+crit="${re//\\/\\\\}"; crit="${crit//\"/\\\"}"
+
+swaymsg -q "[app_id=\"$crit\"] focus" 2>/dev/null && exit 0
+swaymsg -q "[class=\"$crit\"] focus" 2>/dev/null && exit 0
+if [[ -n "$entry" ]]; then
+    setsid -f gtk-launch "$entry" >/dev/null 2>&1 </dev/null || notify "Benachrichtigungen" "$app lässt sich nicht starten"
+else
+    notify "Benachrichtigungen" "Kein Fenster von $app gefunden"
+fi

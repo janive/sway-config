@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Benachrichtigungen für Waybar (custom/notifications): Glocke und Anzahl der
+# Einträge in der mako-Historie, im Tooltip die neuesten. Bei „Nicht stören“
+# (mako-Modus do-not-disturb) eine durchgestrichene Glocke.
+#
+# In die Historie kommen nur abgelaufene oder weggeklickte Benachrichtigungen;
+# sie liegt im RAM (max-history in templates/mako-config.in) und ist nach
+# einem Neustart von mako leer. Läuft mako nicht, bleibt das Modul unsichtbar.
+#
+# Waybar ruft das alle 5 s auf, die Tastenkürzel für mako schicken zusätzlich
+# Signal 12.
+# Symbole: Font Awesome 4.7 (bell U+F0F3, bell-slash U+F1F6), als Escape
+# geschrieben, damit sie beim Bearbeiten nicht verloren gehen.
+#   waybar-notifications --refresh   sofort neu zeichnen
+#   waybar-notifications --dnd       „Nicht stören“ umschalten
+#   waybar-notifications --restore   letzte Benachrichtigung wieder zeigen
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+# ===================== Konfiguration =====================
+SIGNAL=12          # wie "signal" in waybar/bottom.jsonc
+MAX_TIP=5          # so viele Einträge im Tooltip
+# =========================================================
+
+refresh() { pkill -RTMIN+$SIGNAL -x waybar 2>/dev/null || true; }
+
+case "${1:-}" in
+    --refresh) refresh; exit 0 ;;
+    --dnd)     makoctl mode -t do-not-disturb >/dev/null; refresh; exit 0 ;;
+    --restore) makoctl restore; refresh; exit 0 ;;
+esac
+
+if ! makoctl mode >/dev/null 2>&1; then
+    jq -cn '{text: "", tooltip: "mako läuft nicht", class: "none"}'
+    exit 0
+fi
+
+liste="$(mako_history 90 | cut -f3)"
+n=0; [[ -n "$liste" ]] && n=$(wc -l <<<"$liste")
+
+if mako_dnd; then
+    icon=$'\uf1f6'; class="dnd"; kopf="Nicht stören (nur Dringendes wird angezeigt)"
+else
+    icon=$'\uf0f3'; class="normal"; kopf="Benachrichtigungen"
+fi
+(( n > 0 )) && class+=" history"
+
+if (( n > 0 )); then
+    tip="$kopf – $n in der Historie"$'\n\n'"$(head -n "$MAX_TIP" <<<"$liste")"
+    (( n > MAX_TIP )) && tip+=$'\n'"… und $(( n - MAX_TIP )) weitere"
+else
+    tip="$kopf – Historie leer"
+fi
+tip+=$'\n\n'"Klick: Historie · Rechtsklick: Nicht stören · Mittelklick: letzte wieder zeigen"
+
+jq -cn --arg icon "$icon" --argjson n "$n" --arg tip "$tip" --arg class "$class" '{
+    text: (if $n > 0 then "\($icon) \($n)" else $icon end),
+    tooltip: ($tip | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")),
+    class: ($class | split(" "))
+}'

@@ -357,6 +357,7 @@ Mod-Taste ist *Super*. Richtungen: =h j k l= oder Pfeiltasten.
 | Super+N                                        | Benachrichtigung schließen                                     |
 | Super+Shift+N                                  | alle Benachrichtigungen schließen                              |
 | Super+Strg+N                                   | letzte Benachrichtigung wieder zeigen                          |
+| Super+Alt+N                                    | Historie der Benachrichtigungen (Auswahl: zur App springen)    |
 | Super+Shift+Q                                  | Fenster schließen                                              |
 | Super+Shift+C                                  | Sway-Config neu laden                                          |
 | Super+h/j/k/l, Super+Pfeile                    | Fokus bewegen                                                  |
@@ -643,7 +644,7 @@ dekodiert). Das Schreibfenster ist mu4e, weil =~/git/emacs_config=
 - *Oben:* Arbeitsbereiche (feste mit Symbol: 1 Globus, 2 Stift, 9 Sprechblasen), Sway-Modus · Marke des Fensters (nur wenn gesetzt, Tooltip: alle Marken) + Fenstertitel · Uhr mit Datum
   (Tooltip: Kalender mit KW), Tray.
 - *Unten links:* CPU, RAM, CPU-Temperatur, freier Speicher auf =/=.
-- *Unten rechts:* ungelesene Mails und Updates (beide nur sichtbar, wenn es welche gibt), Netzwerk, Bluetooth, Lautstärke, Helligkeit, Akku,
+- *Unten rechts:* Benachrichtigungen (Glocke), ungelesene Mails und Updates (beide nur sichtbar, wenn es welche gibt), Netzwerk, Bluetooth, Lautstärke, Helligkeit, Akku,
   Energieprofil, Wach-halten (Auge), Buttons *Hell/Dunkel*, *Monitor*, *Power*.
 
 Klicks:
@@ -652,6 +653,7 @@ Klicks:
 |----------------------+------------------------------------------------------+-------------------------------------------------------|
 | CPU, RAM, Temperatur | btop im Terminal (=scripts/btop-launch=)               | Farben passend zu Hell/Dunkel, siehe dort             |
 | Speicher             | ncdu ab =~= (=scripts/ncdu-launch=, nur diese Partition) | Farben passend zu Hell/Dunkel, =q= beendet              |
+| Glocke (Zahl)        | Historie der Benachrichtigungen (=menu-notifications=) | Rechtsklick: Nicht stören, Mittelklick: letzte zeigen |
 | Mail (✉ Zahl)        | ungelesene Mails in mu4e (Emacs)                     | Rechtsklick: jetzt abgleichen, Tooltip: neueste Mails |
 | Updates (⟳ Zahl)    | Terminal: apt update, full-upgrade, flatpak update   | Rechtsklick: neu prüfen                               |
 | Netzwerk             | nm-connection-editor                                 |                                                       |
@@ -669,6 +671,30 @@ dem primären Monitor (erster externer, sonst Laptop), weil Waybar mit
 mehreren Trays Probleme macht. Dafür baut =scripts/waybar-launch= nach jedem
 kanshi-Profilwechsel die Config neu (=~/.local/state/sway-desktop/waybar/=)
 und startet Waybar neu.
+
+* Benachrichtigungen (mako)
+
+mako zeigt Benachrichtigungen oben rechts. Was abläuft oder weggeklickt
+wird, landet in seiner Historie (=max-history=50= in
+=templates/mako-config.in=). Die liegt nur im RAM: ohne Uhrzeit und nach
+einem Neustart von mako bzw. nach dem Abmelden leer.
+
+- Waybar unten rechts: Glocke mit der Anzahl der Einträge, im Tooltip die
+  neuesten fünf (=scripts/waybar-notifications=, alle 5 Sekunden und per
+  Signal 12 von den Tastenkürzeln).
+- Historie: Klick auf die Glocke oder Super+Alt+N (=scripts/menu-notifications=).
+  Die Auswahl springt zum Fenster der App (über Desktop-Eintrag,
+  =StartupWMClass= und App-Namen) oder startet sie mit =gtk-launch= – das holt
+  auch Apps aus dem Tray. Die Aktionen der Benachrichtigung selbst gehen
+  danach nicht mehr, die App hat sie dann schon als geschlossen erfahren.
+- Nicht stören: Rechtsklick auf die Glocke oder oben im Menü. Das ist der
+  mako-Modus =do-not-disturb=: nichts wird angezeigt, alles kommt in die
+  Historie, nur dringende Benachrichtigungen (z. B. Akku fast leer)
+  erscheinen weiter. Die Glocke ist dann durchgestrichen und gelb.
+- Mittelklick, Super+Strg+N oder oben im Menü: letzte wieder zeigen.
+- Text der Historie kommt per D-Bus (=fr.emersion.Mako.ListHistory=, Funktion
+  =mako_history= in =scripts/lib.sh=), weil =makoctl history= den Inhalt nicht
+  ausgibt.
 
 * Ungelesene Mails
 

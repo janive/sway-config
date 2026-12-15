@@ -75,3 +75,29 @@ pkg_installed() {
         *)        return 1 ;;
     esac
 }
+
+# ---------------------------------------------------------------------------
+# mako: Historie als Zeilen "Desktop-Eintrag<Tab>App-Name<Tab>Text", neueste
+# zuerst. Text ist einzeilig "App · Titel – Inhalt" (ohne Markup), gekürzt auf
+# ${1:-120} Zeichen. makoctl history zeigt den Inhalt nicht, daher D-Bus.
+# Leer, wenn mako nicht läuft.
+# ---------------------------------------------------------------------------
+mako_history() {
+    busctl --user --json=short call org.freedesktop.Notifications \
+        /fr/emersion/Mako fr.emersion.Mako ListHistory 2>/dev/null \
+    | jq -r --argjson max "${1:-120}" '
+        def clean: gsub("<[^>]*>"; "") | gsub("[⁨⁩*]"; "")
+                   | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ");
+        .data[0][]
+        | (."app-name".data | clean) as $app
+        | (.summary.data | clean) as $sum
+        | (.body.data | clean) as $body
+        | ([$app, $sum] | map(select(. != "")) | join(" · ")) as $kopf
+        | (if $body == "" then $kopf else "\($kopf) – \($body)" end) as $t
+        | [ ."desktop-entry".data, $app,
+            (if ($t | length) > $max then $t[0:$max - 1] + "…" else $t end) ]
+        | join("\t")' 2>/dev/null
+}
+
+# mako: ist "Nicht stören" an?
+mako_dnd() { makoctl mode 2>/dev/null | grep -qx do-not-disturb; }

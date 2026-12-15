@@ -14,7 +14,7 @@
     "modules-center": [],
     "modules-right": [
         "group/spotify",
-        "custom/mail", "custom/updates",
+        "custom/notifications", "custom/mail", "custom/updates",
         "custom/weather",
         "network", "bluetooth", "pulseaudio", "backlight", "battery",
         "power-profiles-daemon",
@@ -158,6 +158,17 @@
         "format-icons": { "activated": "\uf06e", "deactivated": "\uf070" },
         "tooltip-format-activated": "Bildschirm bleibt an – keine Sperre\nKlick: wieder normal",
         "tooltip-format-deactivated": "Sperre nach 10 min, aus nach 15 min\nKlick: wach halten"
+    },
+    "custom/notifications": {
+        // Glocke + Anzahl in der mako-Historie, Tooltip: die neuesten.
+        // Durchgestrichen bei „Nicht stören“. Signal 12 von den mako-Kürzeln.
+        "exec": "~/.config/sway/scripts/waybar-notifications",
+        "return-type": "json",
+        "interval": 5,
+        "signal": 12,
+        "on-click": "~/.config/sway/scripts/menu-notifications",
+        "on-click-right": "~/.config/sway/scripts/waybar-notifications --dnd",
+        "on-click-middle": "~/.config/sway/scripts/waybar-notifications --restore"
     },
     "custom/mail": {
         // Ungelesene Mails im Posteingang (mu4e, siehe ~/git/emacs_config/EMAIL.org).

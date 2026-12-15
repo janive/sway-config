@@ -29,6 +29,7 @@ Mod-Taste ist `Super`. Richtungen: `h j k l` oder Pfeiltasten.
 `Super+N`                  schließen
 `Super+Shift+N`            alle schließen
 `Super+Strg+N`             letzte wieder zeigen
+`Super+Alt+N`              Historie (Auswahl springt zur App)
 
 ## Fenster
 
