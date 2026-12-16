@@ -720,7 +720,7 @@ das Modul einfach unsichtbar.
 Das Waybar-Modul unten rechts zeigt „⟳ <Anzahl>“, sobald Updates anstehen.
 Ohne Updates ist es ausgeblendet.
 
-- Prüfen: =scripts/updates-check=, alle 30 Minuten und sofort per
+- Prüfen: =scripts/updates-check=, alle 10 Minuten und sofort per
   Rechtsklick (=updates-check --refresh=). Der Tooltip listet die Pakete.
   - apt: wertet die vorhandenen Paketlisten aus, kein Root nötig. Aktuell hält
     sie der Systemtimer =apt-daily= (täglich, über =APT::Periodic= aus
@@ -735,7 +735,7 @@ Ohne Updates ist es ausgeblendet.
     im Skript), dazwischen gilt das zwischengespeicherte Ergebnis
     (=~/.cache/sway-desktop/flatpak-updates=, Uhrzeit im Tooltip). Rechtsklick
     und das Ende des Update-Fensters fragen sofort neu ab. Offline bleibt der
-    alte Stand, der nächste Versuch folgt nach 30 Minuten.
+    alte Stand, der nächste Versuch folgt nach 10 Minuten.
 - Einspielen: Linksklick → =scripts/updates-run= öffnet foot und führt
   =sudo apt update=, =sudo apt upgrade= und =flatpak update= aus (jeweils
   mit Rückfrage). Danach prüft das Modul sofort neu.

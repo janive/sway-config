@@ -192,7 +192,7 @@
     "custom/updates": {
         "exec": "~/.config/sway/scripts/updates-check",
         "return-type": "json",
-        "interval": 1800,
+        "interval": 600,
         "signal": 9,
         "on-click": "~/.config/sway/scripts/updates-run",
         "on-click-right": "~/.config/sway/scripts/updates-check --refresh"

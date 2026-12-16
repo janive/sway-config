@@ -14,7 +14,7 @@
 #      Ergebnis. Schlägt die Abfrage fehl (offline), bleibt der alte Stand und
 #      es wird bei der nächsten Prüfung erneut versucht.
 #
-# Waybar ruft das alle 30 min auf.
+# Waybar ruft das alle 10 min auf.
 #   updates-check --refresh   sofort neu prüfen, Flatpak inklusive
 #                             (Rechtsklick auf das Modul, Ende von updates-run)
 set -uo pipefail
