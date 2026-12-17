@@ -14,7 +14,7 @@
     "modules-center": [],
     "modules-right": [
         "group/spotify",
-        "custom/notifications", "custom/mail", "custom/updates",
+        "custom/mail", "custom/updates",
         "custom/weather",
         "network", "bluetooth", "pulseaudio", "backlight", "battery",
         "power-profiles-daemon",
@@ -160,6 +160,7 @@
         "tooltip-format-deactivated": "Sperre nach 10 min, aus nach 15 min\nKlick: wach halten"
     },
     "custom/notifications": {
+        // Zurzeit nicht in modules-right (Historie lässt sich nicht gut leeren).
         // Glocke + Anzahl in der mako-Historie, Tooltip: die neuesten.
         // Durchgestrichen bei „Nicht stören“. Signal 12 von den mako-Kürzeln.
         "exec": "~/.config/sway/scripts/waybar-notifications",
