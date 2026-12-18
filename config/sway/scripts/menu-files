@@ -8,7 +8,7 @@
 # Bedienung:
 #   tippen              unscharf filtern (fzf-Syntax: 'genau  ^anfang  ende$  !nicht)
 #   Enter               Datei/Ordner mit der Standard-Anwendung öffnen (xdg-open)
-#   Alt+1 / Strg+O      Ordner der Datei im Dateimanager öffnen
+#   Alt+1 / Strg+O      Ordner der Datei in Thunar öffnen, Datei markiert
 #   Strg+Y              Pfad in die Zwischenablage kopieren
 #   Alt+H               versteckte und per .gitignore ausgeschlossene Dateien dazunehmen
 #   Alt+P               Vorschau ein/aus
@@ -72,12 +72,37 @@ open_detached() {
     setsid -f "$OPEN_CMD" "$1" >/dev/null 2>&1 </dev/null
 }
 
+# Pfad als file://-URI; alles außer unkritischen ASCII-Zeichen wird byteweise kodiert
+file_uri() {
+    local LC_ALL=C s="$1" c hex i out=""
+    for ((i = 0; i < ${#s}; i++)); do
+        c="${s:i:1}"
+        case $c in
+            [a-zA-Z0-9/._~-]) out+="$c" ;;
+            *) printf -v hex '%02X' "'$c"
+               out+="%${hex: -2}" ;;
+        esac
+    done
+    printf 'file://%s' "$out"
+}
+
+# Ordner im Dateimanager öffnen und die Datei darin markieren (D-Bus, Thunar).
+# Klappt das nicht, wenigstens den Ordner öffnen.
+show_in_folder() {
+    gdbus call --session --timeout 10 \
+        --dest org.freedesktop.FileManager1 \
+        --object-path /org/freedesktop/FileManager1 \
+        --method org.freedesktop.FileManager1.ShowItems \
+        "['$(file_uri "$1")']" "" >/dev/null 2>&1 \
+        || open_detached "$(dirname "$1")"
+}
+
 inner() {
     local out key sel path
     out="$(list | fzf \
         --scheme=path --layout=reverse --border=none --info=inline-right \
         --prompt='Datei › ' \
-        --header=$'Enter öffnen · Alt+1 Ordner · Strg+Y Pfad kopieren\nAlt+H auch versteckte · Alt+P Vorschau · Esc schließen' \
+        --header=$'Enter öffnen · Alt+1/Strg+O Ordner in Thunar\nStrg+Y Pfad kopieren · Alt+H auch versteckte\nAlt+P Vorschau · Esc schließen' \
         --expect=enter,alt-1,ctrl-o,ctrl-y \
         --preview="$(printf '%q' "$self") --preview {}" \
         --preview-window='right,50%,border-left' \
@@ -92,7 +117,7 @@ inner() {
     case $key in
         alt-1|ctrl-o)
             if [[ -d $path ]]; then open_detached "$path"
-            else open_detached "$(dirname "$path")"; fi ;;
+            else show_in_folder "$path"; fi ;;
         ctrl-y)
             printf '%s' "$path" | wl-copy
             notify "Dateisuche" "Pfad kopiert: ${path/#$HOME/\~}" ;;

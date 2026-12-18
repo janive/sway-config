@@ -586,7 +586,7 @@ Dateityp und Größe).
 |----------------+-----------------------------------------------------------|
 | tippen         | unscharf filtern (='genau=, =^anfang=, =ende$=, =!nicht=)         |
 | Enter          | Datei/Ordner mit der Standard-Anwendung öffnen (xdg-open) |
-| Alt+1 / Strg+O | Ordner der Datei öffnen (Thunar)                          |
+| Alt+1 / Strg+O | Ordner in Thunar öffnen, Datei ist markiert               |
 | Strg+Y         | Pfad in die Zwischenablage kopieren                       |
 | Alt+H          | auch versteckte und ignorierte Dateien zeigen             |
 | Alt+P          | Vorschau ein/aus                                          |
